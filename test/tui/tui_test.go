@@ -216,6 +216,28 @@ func TestTUI_NextContext_SwitchesCurrent(t *testing.T) {
 	}
 }
 
+func TestTUI_NewContext_MakesItsFileAndSwitchesToIt(t *testing.T) {
+	e := newTUIEnv(t)
+	e.seedContext("todo", "in todo")
+	e.seedCurrentContext("todo")
+	e.start("todo")
+
+	e.press('c')
+	e.type_("garden plot")
+	assertViewContains(t, e.view(), "will be garden_plot")
+	e.pressKey(tea.KeyEnter)
+
+	if got := e.readData("garden_plot.txt"); got != "" {
+		t.Errorf("garden_plot.txt = %q, want it empty", got)
+	}
+	if got := e.readData("current-context"); got != "garden_plot" {
+		t.Errorf("current-context = %q, want garden_plot", got)
+	}
+	v := e.view()
+	assertViewContains(t, v, "Created context garden_plot.")
+	assertViewNotContains(t, v, "in todo")
+}
+
 func TestTUI_DateWarningsGoOnTheStatusLineOncePerSession(t *testing.T) {
 	// A line with a date htt can't read loads like any other. The TUI
 	// owns the terminal, so it says so on the status line, never on

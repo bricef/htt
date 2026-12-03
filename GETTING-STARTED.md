@@ -200,6 +200,12 @@ $ htt todo context "weekend hacks!"
 Now using context: weekend_hacks_
 ```
 
+A context is its file, which `htt todo context` doesn't make: a new
+context's file comes with its first task, and until then `htt todo
+status` doesn't list it. In the TUI, `c` makes a context with its
+file, empty, so it's a tab at once (see "New contexts" under
+[Optional: interactive mode](#optional-interactive-mode)).
+
 ## Finding and changing tasks
 
 `htt todo search` (aliases `query`, `q`) shows the tasks matching a
@@ -1197,6 +1203,7 @@ files. The keys:
 | `PgUp` / `PgDn`      | previous / next page of a long list             |
 | `g` / `G` (`Home`/`End`) | first / last task                           |
 | `←`/`h`, `→`/`l`     | switch context tab                              |
+| `c`                  | new context: type its name, `Enter` to make it, `Esc` to cancel |
 | `/`                  | search (see below); `Enter` applies it, `Esc` clears it |
 | `x`                  | complete the task (one with open subtasks asks first: `x`, `A` or any other key to cancel) |
 | `d`                  | delete the task, with its subtasks (they move to the archive) |
@@ -1273,6 +1280,17 @@ the file keeps its order.
 
 Tasks in the done tab can't be added or edited here; `f` opens
 `done.txt` if you need to.
+
+**New contexts.** `c` opens the input for a new context's name. When
+htt will store the name differently (see [Contexts](#contexts)), the
+line below says how: `weekend hacks!` will be `weekend_hacks_`.
+`Enter` makes the context, with its file, empty, shows its tab, and
+makes it the current context, as switching tabs does. A name that's
+already a context's switches to that tab instead; case doesn't count,
+since macOS and Windows keep `Work` and `work` in one file. `done` and
+`archive`, htt's own lists, and a name with no letter or digit are
+refused: the line above the keymap says why, and the input stays open
+to change it. `Esc` cancels.
 
 `f` hands the terminal to your editor (see [Your editor](#your-editor))
 and reloads the file when the editor exits. If no editor is set, or

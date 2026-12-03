@@ -24,6 +24,7 @@ const (
 	inputAdd               // a new task for the current context
 	inputEdit              // the task at model.editIndex
 	inputSubtask           // a new subtask of the task at model.editIndex
+	inputContext           // a new context's name (newcontext.go)
 )
 
 // draft is the task input read as the line it would save.
@@ -217,8 +218,8 @@ func (inputKeys) ShortHelp() []key.Binding {
 
 func (k inputKeys) FullHelp() [][]key.Binding { return [][]key.Binding{k.ShortHelp()} }
 
-// openInput opens the task input: empty for a new task, or holding the
-// task being edited.
+// openInput opens the task input: empty for a new task or a new
+// context's name, or holding the task being edited.
 func (m *model) openInput(mode inputMode, value string, editIndex int) {
 	m.input = mode
 	m.editIndex, m.editGone = editIndex, false
@@ -227,11 +228,17 @@ func (m *model) openInput(mode inputMode, value string, editIndex int) {
 		m.editRaw = m.context.Tasks[editIndex].Raw
 	}
 	m.setPrompt()
-	m.textInput.Placeholder = "(A) do a thing for +project @place due:friday"
-	if mode == inputEdit {
+	switch mode {
+	case inputEdit:
 		m.textInput.Placeholder = ""
+		m.tags = knownTags(m.repo)
+	case inputContext:
+		m.textInput.Placeholder = "the new list's name"
+		m.tags = nil // a name has no tags to complete
+	default:
+		m.textInput.Placeholder = "(A) do a thing for +project @place due:friday"
+		m.tags = knownTags(m.repo)
 	}
-	m.tags = knownTags(m.repo)
 	m.textInput.SetValue(value)
 	m.textInput.CursorEnd()
 	m.textInput.Focus()
@@ -247,6 +254,8 @@ func (m *model) setPrompt() {
 		m.textInput.Prompt = fmt.Sprintf("Edit task %d > ", m.editIndex)
 	case inputSubtask:
 		m.textInput.Prompt = fmt.Sprintf("New subtask of %d > ", m.editIndex)
+	case inputContext:
+		m.textInput.Prompt = "New context > "
 	}
 }
 
@@ -296,7 +305,8 @@ func (m *model) refreshSuggestions() {
 }
 
 // inputView is the open task input: the text box, the line it saves
-// as, and anything that stops or questions the save.
+// as, and anything that stops or questions the save; for a context's
+// name, the name it's stored by (contextPreview).
 func (m model) inputView() string {
 	if m.input == inputClosed {
 		return ""
@@ -307,6 +317,12 @@ func (m model) inputView() string {
 	lines := []string{m.textInput.View()}
 	if m.width > 0 {
 		lines[0] = ansi.Truncate(lines[0], m.width, "")
+	}
+	if m.input == inputContext {
+		if preview := m.contextPreview(); preview != "" {
+			lines = append(lines, preview)
+		}
+		return strings.Join(lines, "\n")
 	}
 	d := readDraft(m.textInput.Value(), m.now(), m.input != inputEdit)
 	switch {

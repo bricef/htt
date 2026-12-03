@@ -624,7 +624,20 @@ a line runs).
   reloads the list shown by its name, as the watch does (another htt
   switching the current context doesn't switch the TUI's), and
   `showTasks`. Context-switching actions (`switchTo`) load the tab's
-  context by its name, then call `m.repo.SetCurrent`.
+  context by its name, then call `m.repo.SetCurrent`, through
+  `showTab`, which changes nothing until both have succeeded.
+- **New contexts** (`newcontext.go`). `c` opens the task input for a
+  name (`inputContext`), its preview the name `domain.NewContextName`
+  stores. Enter calls `domain.CreateContext`, which in one transaction
+  finds a context of that name (case aside: macOS and Windows keep
+  `Work` in `work.txt`) or saves the context with no tasks, its empty
+  file, after reading it, so a file that holds tasks is never saved
+  over, and sets the pointer either way; `NewContextName` refuses
+  `done`, `archive` (in any case) and a name of underscores alone
+  first. Then `showContext` lists the tabs afresh (`contextTabs`, which
+  `Model` uses too) and shows the context's tab through `showTab`,
+  without setting the pointer again. A refusal or a failure keeps the
+  input open, the status line saying why.
 - **Watching** (`watch.go`). `Init` starts a tick (`watchMsg`) each
   second for a list with a file (`ContextPath`); each tick stats it
   (`look`) and, when it's another file (an atomic replacement), or
@@ -682,7 +695,7 @@ a line runs).
   Rows are tokenised as they're drawn (about 50µs a line), so there's
   no cache to keep in step with the tasks.
 - **The task input** (`input.go`) serves adding (`n`) and editing
-  (`e`); `model.input` says which, and an edit remembers the task's
+  (`e`), and a new context's name (above); `model.input` says which, and an edit remembers the task's
   index and line. `readDraft` turns what's typed into the line a save
   writes: `due:` phrases resolved through `dates.ParsePhrase`, and for
   a new task `Task.StampCreated`, the same stamp `Context.AddTask`

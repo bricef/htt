@@ -158,15 +158,31 @@ func refresh(m *model) error {
 // and made the current context (the pointer, which the CLI follows).
 func switchTo(m *model, index int) error {
 	name := m.contexts[index].Name
+	return showTab(m, m.contexts, index, func() error {
+		if err := m.repo.SetCurrent(name); err != nil {
+			return fmt.Errorf("switch to %s: %w", name, err)
+		}
+		return nil
+	})
+}
+
+// showTab makes tabs the TUI's tabs and shows the context of the one at
+// index, loaded by its name. ready, when given, runs after the load and
+// before anything changes; when the load or ready fails, the TUI stays
+// as it was.
+func showTab(m *model, tabs []*domain.Context, index int, ready func() error) error {
+	name := tabs[index].Name
 	seen := m.lookAt(name)
 	ctx, err := m.repo.Context(name)
 	if err != nil {
 		return fmt.Errorf("load %s: %w", name, err)
 	}
-	if err := m.repo.SetCurrent(name); err != nil {
-		return fmt.Errorf("switch to %s: %w", name, err)
+	if ready != nil {
+		if err := ready(); err != nil {
+			return err
+		}
 	}
-	m.contextCursor, m.context, m.seen = index, ctx, seen
+	m.contexts, m.contextCursor, m.context, m.seen = tabs, index, ctx, seen
 	m.showTasks(-1)
 	m.list.Select(0)
 	return nil
@@ -379,7 +395,8 @@ var CommandMode = mkAction("command mode", func(m model) (tea.Model, tea.Cmd, er
 	return m, tea.ClearScreen, nil
 })
 
-// CancelNewTask closes the task input, new or edit, saving nothing.
+// CancelNewTask closes the input, for a task (new or edited) or a new
+// context's name, saving nothing.
 var CancelNewTask = mkAction("cancel task input", func(m model) (tea.Model, tea.Cmd, error) {
 	m.closeInput()
 	return m, tea.ClearScreen, nil

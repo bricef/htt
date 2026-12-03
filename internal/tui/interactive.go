@@ -99,6 +99,10 @@ var controller = NewKeyBindingController().
 		key.WithKeys("left", "h"),
 		key.WithHelp("←/h", "move left"),
 	)).
+	AddBinding(NewContext, key.NewBinding(
+		key.WithKeys("c"),
+		key.WithHelp("c", "new context"),
+	)).
 	AddBinding(EditFile, key.NewBinding(
 		key.WithKeys("f"),
 		key.WithHelp("f", "edit file"),
@@ -153,12 +157,7 @@ func Model(repo domain.Repository, ctx *domain.Context, opts Options) model {
 
 	// Names-only view of the contexts; the tab strip only renders Name.
 	// Tasks for each tab are loaded on demand when the user switches to it.
-	names, _ := domain.SwitchableContextNames(repo)
-	contexts := make([]*domain.Context, 0, len(names)+1)
-	for _, name := range names {
-		contexts = append(contexts, &domain.Context{Name: name})
-	}
-	contexts = append(contexts, &domain.Context{Name: domain.DoneContextName})
+	contexts, _ := contextTabs(repo)
 
 	selected := slices.IndexFunc(contexts, func(c *domain.Context) bool {
 		return c.Equals(ctx)
@@ -327,8 +326,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case m.textInput.Focused():
 			switch msg.Type {
 			case tea.KeyEnter:
-				if m.input == inputEdit {
+				switch m.input {
+				case inputEdit:
 					return ReplaceTask.Act(m)
+				case inputContext:
+					return CreateContext.Act(m)
 				}
 				return AddTask.Act(m)
 			case tea.KeyEsc:
@@ -482,6 +484,8 @@ func (m model) footerView() string {
 	switch {
 	case m.asking != nil:
 		keys = questionKeys{}
+	case m.input == inputContext:
+		keys = contextInputKeys{}
 	case m.input != inputClosed:
 		keys = inputKeys{}
 	}

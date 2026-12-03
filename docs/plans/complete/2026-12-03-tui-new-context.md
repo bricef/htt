@@ -1,7 +1,45 @@
 # TUI: create a new context
 
 **Date:** 2026-12-03
-**Status:** In progress
+**Status:** Complete (2026-12-03)
+
+## Outcome
+
+Built as planned on `feat/tui-new-context`: the plan, the feature
+with its tests, these docs. The status lines read `Created context
+NAME.`, `NAME already exists; switched to it.`, `done is htt's list
+of completed tasks; pick another name.` (`Done is done, …` for another
+case) and `"!!!" has no letter or digit (A-Z, a-z, 0-9) to name a
+context by.`; a failure says what `failed` says for every action.
+Beyond the plan:
+
+- **A context the listing missed is never saved over.** The listing
+  is a directory read the transaction's check doesn't cover, so the
+  context's file is read inside the transaction and one holding tasks
+  is taken as there already. A test with a repository whose listing
+  misses everything pins it; no other test reached that guard.
+- **The input's placeholder** reads "the new list's name", and the
+  name input offers no tag completion.
+
+**Mutations**, each made by hand and caught:
+
+| Mutation | Caught by |
+| --- | --- |
+| no file created | `TestCreateContext_ANewNameIsSavedEmptyAndMadeCurrent`, `…WithFiles`; `TestNewContext_MakesItsFileAndTabAndPointsAtIt`; test/tui's `TestTUI_NewContext_MakesItsFileAndSwitchesToIt`; the e2e test |
+| the pointer not set | those, and every test of an existing name |
+| no reserved-name check | `TestNewContextName_RefusesHttsOwnAndNamesWithNoLetterOrDigit`, `TestCreateContext_ARefusedNameChangesNothing`, `TestNewContext_RefusesHttsOwnAndNamesWithNoLetterOrDigit` |
+| an existing name saved over | `TestCreateContext_AnExistingNameIsMadeCurrentNotSaved`, `…AContextMadeUnderneathIsFoundNotEmptied`, `…WithFiles`; `TestNewContext_AnExistingNameSwitchesToIt` |
+| a file the listing missed saved over | `TestCreateContext_AContextTheListingMissedIsntSavedOver` |
+| another case of an existing name made again | `TestCreateContext_AnExistingNameIsMadeCurrentNotSaved/Work`, `…WithFiles`; `TestNewContext_AnExistingNameSwitchesToIt/Work` |
+| the new tab appended, the tabs not listed afresh | `TestNewContext_MakesItsFileAndTabAndPointsAtIt`, every case of `TestNewContext_AnExistingNameSwitchesToIt` |
+| no `c` key | every TUI test of the feature, test/tui's and the e2e test |
+
+**Where the CLI differs**, left as it is (out of scope): `htt todo
+context NAME` makes no file, so a context it names isn't a tab or in
+`htt todo status` until its first task; it takes `done`, `archive`
+and names of underscores alone; it doesn't trim the name (`work `
+is `work_`); and it compares names as they are, so on Linux `Work`
+beside `work` is a second context there.
 
 ## Motivation
 

@@ -25,9 +25,10 @@ also edit by hand.
   on your computer only.
 - **Three ways in**: one-shot commands, a todo-mode shell (`htt repl`)
   and a full-screen TUI (`htt interactive`) with search, in-place
-  editing with a live preview and tag completion, subtasks folded and
-  nested a level at a time (`Tab`, `Shift-Tab`), task lines coloured
-  by priority, tag and date, nine colour themes (see
+  editing with a live preview and tag completion, new contexts made
+  in place (`c`), subtasks folded and nested a level at a time
+  (`Tab`, `Shift-Tab`), task lines coloured by priority, tag and
+  date, nine colour themes (see
   [TUI themes](#tui-themes)) and per-colour config.
 
 ![htt gui's week view: each day's time log as a timeline coloured by category, then the week's totals with breaks](docs/screenshot/gui-week.png)

@@ -77,6 +77,12 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] Interactive: new contexts (2026-12-03): `c` makes a context
+      with its empty file and switches to its tab, or to the context
+      of that name there already (case aside); `done`, `archive` and
+      names with no letter or digit are refused. `htt todo context`
+      is unchanged: it makes no file. See
+      `docs/plans/complete/2026-12-03-tui-new-context.md`
 - [x] Subtasks (2026-11-23): tasks within tasks, recorded with
       topydo's `id:` and `p:` tags; `todo add --under`, `nest`,
       `unnest`; subtrees kept below their parents in the file,

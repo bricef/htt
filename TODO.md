@@ -80,9 +80,14 @@ Each confirmed against `main` on 2026-11-23.
 - [x] Interactive: new contexts (2026-12-03): `c` makes a context
       with its empty file and switches to its tab, or to the context
       of that name there already (case aside); `done`, `archive` and
-      names with no letter or digit are refused. `htt todo context`
-      is unchanged: it makes no file. See
+      names with no letter or digit are refused. See
       `docs/plans/complete/2026-12-03-tui-new-context.md`
+- [x] `htt todo context NAME` follows the TUI's rules (2026-12-04): a
+      new name makes the context's empty file, so it's listed at once;
+      an existing one is switched to whatever its case or the spaces
+      around it; a name with no letter or digit is refused; `done` and
+      `archive` can still be switched to, but no context is made under
+      those names
 - [x] Subtasks (2026-11-23): tasks within tasks, recorded with
       topydo's `id:` and `p:` tags; `todo add --under`, `nest`,
       `unnest`; subtrees kept below their parents in the file,

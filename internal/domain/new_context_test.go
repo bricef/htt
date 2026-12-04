@@ -53,6 +53,26 @@ func TestNewContextName_RefusesHttsOwnAndNamesWithNoLetterOrDigit(t *testing.T) 
 	}
 }
 
+func TestOwnContextName(t *testing.T) {
+	cases := map[string]string{ // typed → htt's own file, "" if none
+		"done":         "done",
+		" Done ":       "done",
+		"DONE":         "done",
+		"archive":      "archive",
+		"Archive":      "archive",
+		"work":         "",
+		"done list":    "", // done_list
+		"undone":       "",
+		"archive_2025": "",
+	}
+	for typed, want := range cases {
+		got, ok := domain.OwnContextName(typed)
+		if got != want || ok != (want != "") {
+			t.Errorf("OwnContextName(%q) = %q, %v; want %q", typed, got, ok, want)
+		}
+	}
+}
+
 // contextNames is the repository's list of contexts.
 func contextNames(t *testing.T, repo domain.Repository) []string {
 	t.Helper()

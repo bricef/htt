@@ -152,6 +152,7 @@ personal, or carving up by project. Switch with `htt todo context`
 
 ```
 $ htt todo context work
+Created context work.
 Now using context: work
 $ htt todo add review PR for the new auth flow
 Added: 2026-05-15 review PR for the new auth flow
@@ -197,14 +198,20 @@ else becomes an underscore, and `htt` tells you the name it used:
 
 ```
 $ htt todo context "weekend hacks!"
+Created context weekend_hacks_.
 Now using context: weekend_hacks_
 ```
 
-A context is its file, which `htt todo context` doesn't make: a new
-context's file comes with its first task, and until then `htt todo
-status` doesn't list it. In the TUI, `c` makes a context with its
-file, empty, so it's a tab at once (see "New contexts" under
-[Optional: interactive mode](#optional-interactive-mode)).
+A context is its file, and a new name makes it at once, empty, so
+`htt todo status` lists it and the TUI shows its tab before it has a
+task. A name that's already a context's switches to it: spaces around
+the name don't count, and nor does case (`Work` is `work`), since macOS
+and Windows keep `Work` and `work` in one file. A name with no letter
+or digit is refused. `done` and `archive` are htt's own lists of
+completed and deleted tasks: `htt todo context done` switches to the
+done list, as it always has, but no context is made under those names
+in any other case. The TUI's `c` follows the same rules (see "New
+contexts" under [Optional: interactive mode](#optional-interactive-mode)).
 
 ## Finding and changing tasks
 

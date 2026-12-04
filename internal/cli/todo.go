@@ -527,12 +527,17 @@ var context = &cobra.Command{
 	Short:   "Show or change the context for tasks",
 	Aliases: []string{"switch", "c"},
 	Long: `With no argument, print the current context. With one, switch to
-that context; a new name starts an empty one.
+that context; a new name makes it, with an empty file, so it's listed
+at once.
 
 Context names keep only letters, digits and underscores; any other
 character becomes an underscore, so different names can map to the
-same context ("weekend hacks!" becomes weekend_hacks_). The name
-actually used is printed.`,
+same context ("weekend hacks!" becomes weekend_hacks_). Spaces around
+a name don't count, and nor does case: a name that's already a
+context's, in any case, switches to it. A name with no letter or digit
+is refused. done and archive are htt's own lists of completed and
+deleted tasks: you can switch to them, but no context is made under
+those names. The name actually used is printed.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -544,12 +549,24 @@ actually used is printed.`,
 			return nil
 		}
 
-		if err := repo().SetCurrent(args[0]); err != nil {
+		// htt's own done and archive files can be switched to, as
+		// ever, but a context is never made under their names.
+		if own, ok := domain.OwnContextName(args[0]); ok {
+			if err := repo().SetCurrent(own); err != nil {
+				return fmt.Errorf("switch context: %w", err)
+			}
+			fmt.Println("Now using context: " + own)
+			return nil
+		}
+		// Anything else is named as the TUI's c names it: a new name
+		// makes the context's empty file, an existing one (in any
+		// case) is switched to.
+		name, existed, err := domain.CreateContext(repo(), args[0])
+		if err != nil {
 			return fmt.Errorf("switch context: %w", err)
 		}
-		name, err := repo().CurrentContextName()
-		if err != nil {
-			return fmt.Errorf("read sanitized context name: %w", err)
+		if !existed {
+			fmt.Printf("Created context %s.\n", name)
 		}
 		fmt.Println("Now using context: " + name)
 		return nil

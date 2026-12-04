@@ -27,12 +27,24 @@ func NewContextName(name string) (string, error) {
 	if strings.Trim(stored, "_") == "" {
 		return "", fmt.Errorf("%w: %q has no letter or digit", ErrInvalidContextName, name)
 	}
-	for _, own := range []string{DoneContextName, ArchiveContextName} {
-		if strings.EqualFold(stored, own) {
-			return "", fmt.Errorf("%w: %s is %s", ErrReservedContextName, stored, own)
-		}
+	if own, ok := OwnContextName(name); ok {
+		return "", fmt.Errorf("%w: %s is %s", ErrReservedContextName, stored, own)
 	}
 	return stored, nil
+}
+
+// OwnContextName reports whether name, trimmed and stored as
+// NewContextName stores it, is one of htt's own files, done or archive,
+// in any case, and which. They can be switched to, but no context is
+// made under their names.
+func OwnContextName(name string) (string, bool) {
+	stored := ContextFileName(strings.TrimSpace(name))
+	for _, own := range []string{DoneContextName, ArchiveContextName} {
+		if strings.EqualFold(stored, own) {
+			return own, true
+		}
+	}
+	return "", false
 }
 
 // CreateContext makes a context called name, stored by NewContextName's

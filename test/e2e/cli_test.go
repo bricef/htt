@@ -348,6 +348,69 @@ func TestTodoContext_ShowsCurrent(t *testing.T) {
 	assertContains(t, "stdout", r.stdout, "todo")
 }
 
+// TestTodoContext_FollowsTheTUIsRules: `htt todo context NAME` names
+// contexts as the TUI's `c` does (domain.CreateContext). A new name
+// makes the context's empty file, so it's listed at once; an existing
+// one, in any case or with spaces around it, is switched to; a name with
+// no letter or digit is refused. htt's own done and archive files can be
+// switched to, as before, but never made under another case.
+func TestTodoContext_FollowsTheTUIsRules(t *testing.T) {
+	e := newEnv(t)
+	e.mustRun("todo", "add", "seed")
+
+	r := e.mustRun("todo", "context", "weekend hacks!")
+	assertEqual(t, "a new context", r.stdout, "Created context weekend_hacks_.\nNow using context: weekend_hacks_\n")
+	if !e.dataExists("weekend_hacks_.txt") || e.readData("weekend_hacks_.txt") != "" {
+		t.Errorf("weekend_hacks_.txt: want an empty file, made at once")
+	}
+	assertContains(t, "status lists it", e.mustRun("status").stdout, "weekend_hacks_")
+
+	for _, name := range []string{"Weekend_Hacks_", "  weekend_hacks_  "} {
+		r = e.mustRun("todo", "context", name)
+		assertEqual(t, "switching to "+name, r.stdout, "Now using context: weekend_hacks_\n")
+	}
+	// The directory's own names, not os.Stat: on a case-insensitive file
+	// system (Windows, macOS) Weekend_Hacks_.txt would find weekend_hacks_.txt.
+	if got := e.dataFilesNamed("weekend_hacks_.txt"); !slices.Equal(got, []string{"weekend_hacks_.txt"}) {
+		t.Errorf("files named weekend_hacks_.txt in any case: %q, want just weekend_hacks_.txt", got)
+	}
+
+	r = e.run("todo", "context", "!!!")
+	if r.exitCode == 0 || !strings.Contains(r.stderr, "no letter or digit") {
+		t.Errorf("context !!!: exit %d, stderr %q; want a refusal naming why", r.exitCode, r.stderr)
+	}
+	if e.dataExists("___.txt") {
+		t.Error("a refused name made a file")
+	}
+	assertContains(t, "the context after a refusal", e.mustRun("todo", "context").stdout, "weekend_hacks_")
+
+	for name, own := range map[string]string{"done": "done", "DONE": "done", "archive": "archive", " Archive ": "archive"} {
+		r = e.mustRun("todo", "context", name)
+		assertEqual(t, "switching to "+name, r.stdout, "Now using context: "+own+"\n")
+	}
+	for _, own := range []string{"done.txt", "archive.txt"} {
+		if got := e.dataFilesNamed(own); len(got) > 1 || (len(got) == 1 && got[0] != own) {
+			t.Errorf("files named %s in any case: %q; another case of htt's own files made a context", own, got)
+		}
+	}
+}
+
+// dataFilesNamed lists the files in the data directory whose names are
+// name in any case, as the directory has them.
+func (e *env) dataFilesNamed(name string) []string {
+	entries, err := os.ReadDir(e.dataDir)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, entry := range entries {
+		if strings.EqualFold(entry.Name(), name) {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
 func TestTodoContext_SwitchesAndPersists(t *testing.T) {
 	e := newEnv(t)
 

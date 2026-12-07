@@ -77,6 +77,12 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] Interactive: move a task to another context (2026-12-07): `m`
+      moves the selected task, with its subtasks, to a context named as
+      `c` names them (`Work` is `work`; a new name makes the context),
+      `Tab` completing the other contexts; the task's own context, a
+      name with no letter or digit and a task that is only its link are
+      refused. See `docs/plans/complete/2026-12-07-tui-move.md`
 - [x] Interactive: new contexts (2026-12-03): `c` makes a context
       with its empty file and switches to its tab, or to the context
       of that name there already (case aside); `done`, `archive` and

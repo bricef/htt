@@ -218,9 +218,17 @@ var Do = mkAction("do", func(m model) (tea.Model, tea.Cmd, error) {
 	if !ok {
 		return m, nil, errNoTaskSelected
 	}
+	return completeShown(m, it.index, it.task.Raw)
+})
+
+// completeShown completes the task the TUI showed at index as raw, found
+// by its line (onShown): x, and m with done (MoveToContext). A task with
+// open subtasks is asked about first, on the status line, the next key
+// answering (answer); nothing changes until it does.
+func completeShown(m model, index int, raw string) (tea.Model, tea.Cmd, error) {
 	var at int
 	var open []*domain.Task
-	err := m.onShown(it.index, it.task.Raw, changedElsewhere(it.index, "nothing was completed"), func(c *domain.Context, i int) error {
+	err := m.onShown(index, raw, changedElsewhere(index, "nothing was completed"), func(c *domain.Context, i int) error {
 		var err error
 		at = i
 		if open, err = c.OpenSubtasks(strID(at)); err != nil {
@@ -246,7 +254,7 @@ var Do = mkAction("do", func(m model) (tea.Model, tea.Cmd, error) {
 	}
 	m.showTasks(-1)
 	return m, nil, nil
-})
+}
 
 var Quit = mkAction("quit", func(m model) (tea.Model, tea.Cmd, error) {
 	return m, tea.Quit, nil

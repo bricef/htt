@@ -59,7 +59,7 @@ type model struct {
 	datesChecked  *domain.Context  // the context noteDateWarnings last looked at
 	datesWarned   map[string]bool  // the date warnings shown so far; see noteDateWarnings
 	folded        map[string]bool  // folded tasks, by foldKey, for the session
-	asking        *question        // the question x asked about open subtasks, until the next key
+	asking        *question        // the question x (or m with done) asked about open subtasks, until the next key
 	notice        string           // an update notice that came while asking, for after the answer
 	seen          fileLook         // the last look at the file shown (watch.go)
 }

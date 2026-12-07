@@ -238,9 +238,8 @@ func TestMove_Refusals(t *testing.T) {
 	}
 }
 
-// A task that is only its link can go to done or the archive, which
-// take lines as they are: after the refusal, the input is there to type
-// one.
+// A task that is only its link can go to the archive, which takes lines
+// as they are: after the refusal, the input is there to type it.
 func TestMove_AfterARefusalTheInputTakesAnotherName(t *testing.T) {
 	m := contextsModel(t, map[string][]string{"todo": {"Parent id:1", "p:1", "Other"}}, "todo")
 	m = selectRow(t, m, 1)
@@ -298,17 +297,18 @@ func TestMove_TabCompletesTheOtherContexts(t *testing.T) {
 
 // The line below the input says what Enter does with the name typed,
 // when it's not a context there as typed: the name htt will store
-// instead, or the new context it will make.
+// instead, the new context it will make, or, for done, that it
+// completes the task.
 func TestMove_PreviewsWhatEnterDoes(t *testing.T) {
 	cases := map[string]string{
 		"Work":        "will be work",
 		"my list":     "will be my_list",
-		"Done":        "will be done",
+		"Done":        "completes the task, as x does",
 		"garden":      "new context garden",
 		"garden plot": "new context garden_plot",
 		"Garden Plot": "new context Garden_Plot",
 		"work":        "",
-		"done":        "",
+		"done":        "completes the task, as x does",
 		"archive":     "", // htt's own, though it has no file yet
 		"todo":        "", // refused on Enter, nothing to preview
 		"TODO":        "",

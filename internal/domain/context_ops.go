@@ -407,6 +407,110 @@ func (c *Context) Complete(strID string, subtasks Subtasks) ([]*Task, error) {
 	return tasks, nil
 }
 
+// IntoDone sends the indexed task to the done file (`htt todo move N
+// done`, the TUI's m with done). An open task is completed, as Complete
+// completes it, subtasks answering for its open subtasks. A task already
+// completed goes as it is: its line, dates and annotations kept, but for
+// context:<c.Name>, added when it has no context: (keepCompleted). It
+// goes alone, without the question about its open subtasks, which stay,
+// naming it, as Complete leaves them; but SubtasksComplete completes
+// them too, as Complete does, and sends them with it. Its done subtasks
+// stay, as Complete leaves them.
+//
+// It returns the task already completed that it moved (nil for an open
+// task) and the tasks it completed. From the done file itself, the task
+// is there already: refused (ErrMoveToCurrent), nothing changed.
+func (c *Context) IntoDone(strID string, subtasks Subtasks) (moved *Task, completed []*Task, err error) {
+	err = c.transact(func() error {
+		moved, completed = nil, nil
+		if c.Name == DoneContextName {
+			return fmt.Errorf("%w %q", ErrMoveToCurrent, c.Name)
+		}
+		target, err := c.GetTaskByStrId(strID)
+		if err != nil {
+			return err
+		}
+		if !target.Completed {
+			completed, err = c.Complete(strID, subtasks)
+			return err
+		}
+		var open []*Task
+		if subtasks == SubtasksComplete {
+			if open, err = c.OpenSubtasks(strID); err != nil {
+				return err
+			}
+		}
+		if err := keepCompleted(target, c.Name); err != nil {
+			return err
+		}
+		now := time.Now()
+		for _, t := range open {
+			if _, err := t.markCompleted(c, now); err != nil {
+				return fmt.Errorf("mark task complete: %w", err)
+			}
+		}
+		tasks := append([]*Task{target}, open...)
+		for _, t := range tasks {
+			if err := c.remove(t); err != nil {
+				return err
+			}
+		}
+		if err := c.addTo(DoneContextName, tasks); err != nil {
+			return err
+		}
+		moved, completed = target, open
+		return c.save()
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return moved, completed, nil
+}
+
+// keepCompleted readies task, already completed, for the done file as
+// it is: only context:<from> is added, when it has no context:, so the
+// done file says where it was done (IntoDone, AddCompleted).
+func keepCompleted(task *Task, from string) error {
+	if _, ok := task.Annotations[contextKey]; ok {
+		return nil
+	}
+	if _, err := task.Annotate(contextKey, from); err != nil {
+		return fmt.Errorf("annotate completed task: %w", err)
+	}
+	return nil
+}
+
+// AddCompleted adds task to r's done file completed, as if it had been
+// added to the context called from (AddTask) and completed there at
+// once (Complete): dated today unless it has a created date, marked done
+// today, and annotated context:from (`htt todo add-to done`). A task
+// already completed goes as it is, as IntoDone sends one: only
+// context:from is added, when it has no context:. One transaction,
+// which neither reads nor writes from's own file. From the done file
+// itself, which no task is done in, it's refused, as Complete refuses
+// there, and nothing is added.
+func AddCompleted(r Repository, from string, task *Task) error {
+	if from == DoneContextName {
+		return fmt.Errorf("cannot complete a task already in %q", DoneContextName)
+	}
+	c := &Context{Name: from}
+	if task.Completed {
+		if err := keepCompleted(task, from); err != nil {
+			return err
+		}
+	} else {
+		now := time.Now()
+		task.StampCreated(now)
+		if _, err := task.markCompleted(c, now); err != nil {
+			return fmt.Errorf("mark task complete: %w", err)
+		}
+	}
+	return r.Transact(func(tx Repository) error {
+		c.repo = tx
+		return c.addTo(DoneContextName, []*Task{task})
+	})
+}
+
 // SetPriority assigns priority to the indexed task and persists. Returns
 // (snapshot, mutated) so the CLI can show "Before:" / "After:". Returns
 // an error for priorities outside the valid range [A-C].

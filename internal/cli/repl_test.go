@@ -289,7 +289,7 @@ func TestResetReplFlags_ClearsBleedingState(t *testing.T) {
 	addDue = "Friday"
 	addToDue = "tomorrow"
 	addUnder, addToUnder = "3", "4"
-	doLeaveSubtasks, doWithSubtasks = true, true
+	leaveSubtasks, withSubtasks = true, true
 	expectLine, expectParent = "bravo", "alpha id:1"
 	todoContextName = "work"
 	logAt = atFlag{value: "9:30", given: true}
@@ -313,8 +313,8 @@ func TestResetReplFlags_ClearsBleedingState(t *testing.T) {
 	if addUnder != "" || addToUnder != "" {
 		t.Errorf("addUnder = %q, addToUnder = %q, want empty", addUnder, addToUnder)
 	}
-	if doLeaveSubtasks || doWithSubtasks {
-		t.Errorf("doLeaveSubtasks = %v, doWithSubtasks = %v, want false", doLeaveSubtasks, doWithSubtasks)
+	if leaveSubtasks || withSubtasks {
+		t.Errorf("leaveSubtasks = %v, withSubtasks = %v, want false", leaveSubtasks, withSubtasks)
 	}
 	if expectLine != "" || expectParent != "" {
 		t.Errorf("expectLine = %q, expectParent = %q, want empty", expectLine, expectParent)

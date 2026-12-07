@@ -11,7 +11,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var doLeaveSubtasks, doWithSubtasks bool
+// leaveSubtasks and withSubtasks answer the question about a task's
+// open subtasks: do's flags, and move's for a move into done, which is
+// do. Only one command runs at a time, so they share them;
+// resetReplFlags clears them.
+var leaveSubtasks, withSubtasks bool
 
 var do = &cobra.Command{
 	Use:     "do <item index>",
@@ -39,48 +43,90 @@ or went, or its open subtasks changed, nothing is completed.
 
 Without a terminal to ask on (a script, piped input), give the answer
 as a flag: --leave-subtasks (as x) or --with-subtasks (as A). Without
-one, the task isn't completed, and htt says why.`,
+one, the task isn't completed, and htt says why.
+
+htt todo move N done does the same with an open task.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if doLeaveSubtasks && doWithSubtasks {
-			return errors.New("--leave-subtasks and --with-subtasks exclude each other: give one")
+		if err := subtaskFlags(); err != nil {
+			return err
 		}
 		ctx, err := todoContext()
 		if err != nil {
 			return err
 		}
-		ref := taskRef(args[0])
-		choice := domain.SubtasksAsk
-		switch {
-		case doLeaveSubtasks:
-			choice = domain.SubtasksLeave
-		case doWithSubtasks:
-			choice = domain.SubtasksComplete
-		default:
-			n, err := ctx.Resolve(ref)
-			if err != nil {
-				return fmt.Errorf("complete task: %w", err)
-			}
-			open, err := ctx.OpenSubtasks(n)
-			if err != nil {
-				return fmt.Errorf("complete task: %w", err)
-			}
-			if len(open) > 0 {
-				return completeAsked(ctx, n, open)
-			}
-		}
-		var done []*domain.Task
-		err = ctx.OnTask(ref, func(c *domain.Context, n string) error {
-			var err error
-			done, err = c.Complete(n, choice)
-			return err
-		})
+		return completeTask(ctx, args[0], false)
+	},
+}
+
+// subtaskFlags refuses --leave-subtasks with --with-subtasks.
+func subtaskFlags() error {
+	if leaveSubtasks && withSubtasks {
+		return errors.New("--leave-subtasks and --with-subtasks exclude each other: give one")
+	}
+	return nil
+}
+
+// completeTask completes the task of ctx numbered n (the one --expect
+// names, when it's given), and says so: `htt todo do`, and, intoDone,
+// `htt todo move N done`. Open subtasks take the answer --leave-subtasks
+// or --with-subtasks gives, or else the one asked for on the terminal
+// (completeAsked); without a terminal, nothing is completed.
+//
+// Into done, a task already completed isn't completed again: it goes as
+// it is (domain.Context.IntoDone), without the question, and htt says
+// it moved; --with-subtasks completes its open subtasks too.
+func completeTask(ctx *domain.Context, n string, intoDone bool) error {
+	ref := taskRef(n)
+	choice := domain.SubtasksAsk
+	switch {
+	case leaveSubtasks:
+		choice = domain.SubtasksLeave
+	case withSubtasks:
+		choice = domain.SubtasksComplete
+	default:
+		n, err := ctx.Resolve(ref)
 		if err != nil {
 			return fmt.Errorf("complete task: %w", err)
 		}
-		printCompleted(done)
-		return nil
-	},
+		if intoDone && completedTask(ctx, n) {
+			break // it goes as it is: nothing to ask
+		}
+		open, err := ctx.OpenSubtasks(n)
+		if err != nil {
+			return fmt.Errorf("complete task: %w", err)
+		}
+		if len(open) > 0 {
+			return completeAsked(ctx, n, open)
+		}
+	}
+	var moved *domain.Task
+	var done []*domain.Task
+	err := ctx.OnTask(ref, func(c *domain.Context, n string) error {
+		var err error
+		if intoDone {
+			moved, done, err = c.IntoDone(n, choice)
+		} else {
+			done, err = c.Complete(n, choice)
+		}
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("complete task: %w", err)
+	}
+	if moved != nil { // as move says it
+		from, to := &domain.Context{Name: ctx.Name}, &domain.Context{Name: domain.DoneContextName}
+		fmt.Printf("Moved %v from %v to %v.\n", moved.ConsoleString(), from.ConsoleString(), to.ConsoleString())
+	}
+	printCompleted(done)
+	return nil
+}
+
+// completedTask reports whether task n of ctx, as the command read it,
+// is completed already.
+func completedTask(ctx *domain.Context, n string) bool {
+	t, err := ctx.GetTaskByStrId(n)
+	return err == nil && t.Completed
 }
 
 // completeAsked asks what to do with the open subtasks of task n of
@@ -126,10 +172,14 @@ func printCompleted(done []*domain.Task) {
 }
 
 func init() {
-	do.Flags().BoolVar(&doLeaveSubtasks, "leave-subtasks", false,
+	do.Flags().BoolVar(&leaveSubtasks, "leave-subtasks", false,
 		"If the task has open subtasks, complete it alone, leaving them open (the prompt's x)")
-	do.Flags().BoolVar(&doWithSubtasks, "with-subtasks", false,
+	do.Flags().BoolVar(&withSubtasks, "with-subtasks", false,
 		"If the task has open subtasks, complete them too, at any depth (the prompt's A)")
+	move.Flags().BoolVar(&leaveSubtasks, "leave-subtasks", false,
+		"Moving it to done: if the task has open subtasks, complete it alone, leaving them open (do's x)")
+	move.Flags().BoolVar(&withSubtasks, "with-subtasks", false,
+		"Moving it to done: if the task has open subtasks, complete them too, at any depth (do's A)")
 }
 
 // askAboutSubtasks asks, on the terminal, what to do with task n's open

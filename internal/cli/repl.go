@@ -316,7 +316,7 @@ func (r replReader) Close() error {
 func resetReplFlags() {
 	addDue, addUnder = "", ""
 	addToDue, addToUnder = "", ""
-	doLeaveSubtasks, doWithSubtasks = false, false
+	leaveSubtasks, withSubtasks = false, false
 	expectLine, expectParent = "", ""
 	todoContextName = ""
 	logAt = atFlag{}

@@ -121,6 +121,17 @@ func ContextTarget(names []string, typed string) (name string, exists bool, err 
 	return name, false, nil
 }
 
+// MovesToDone reports whether a task sent to the context called typed
+// goes to the done file: done in any case, spaces around it aside, as
+// ContextTarget names it. Such a task is completed, as `htt todo do` and
+// the TUI's x complete it, rather than moved (Brice's decision,
+// 2026-12-07: "moving to done should have the same semantics as 'x'"):
+// the CLI's move and the TUI's m ask this before they move it.
+func MovesToDone(typed string) bool {
+	own, ok := OwnContextName(typed)
+	return ok && own == DoneContextName
+}
+
 // TransactTarget runs body as one transaction of r
 // (Repository.Transact) on the context ContextTarget names for typed
 // among the contexts the transaction lists, loaded in it (`htt todo

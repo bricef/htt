@@ -18,6 +18,9 @@ import (
 // task, with its subtasks, as `htt todo move` does, to the context
 // domain.ContextTarget names (Context.MoveToTarget), found again by its
 // line in the file as it is then (onShown). The TUI stays on its tab.
+// Enter on done completes the task instead, as x does
+// (completeInstead); a task already completed moves there as it is,
+// alone and without x's question (domain.Context.IntoDone).
 
 // MoveTask opens the input for the context to move the selected task
 // to. With no task on show it does nothing, as the other task keys do.
@@ -39,17 +42,31 @@ var MoveTask = mkAction("move to context", func(m model) (tea.Model, tea.Cmd, er
 // said on the status line, and the input stays open with what was
 // typed. The task changed or removed elsewhere is said there too, and
 // the input closes, nothing moved. An empty input closes, doing
-// nothing.
+// nothing. Done, in any spelling, from another tab, completes the task
+// as x does (completeInstead); a task already completed moves there as
+// it is, alone, nothing asked (domain.Context.IntoDone).
 var MoveToContext = mkAction("move task", func(m model) (tea.Model, tea.Cmd, error) {
 	typed := strings.TrimSpace(m.textInput.Value())
 	if typed == "" {
 		m.closeInput()
 		return m, tea.ClearScreen, nil
 	}
+	toDone := domain.MovesToDone(typed) && m.context.Name != domain.DoneContextName
+	if toDone && !m.editingCompleted() {
+		return completeInstead(m)
+	}
 	index := m.editIndex
 	var moved []*domain.Task
 	var to string
 	err := m.onShown(index, m.editRaw, changedElsewhere(index, "nothing was moved"), func(c *domain.Context, at int) error {
+		if toDone { // already completed: it goes as it is, alone, as `htt todo move N done` sends it
+			task, completed, err := c.IntoDone(strID(at), domain.SubtasksLeave)
+			moved, to = append([]*domain.Task{task}, completed...), domain.DoneContextName
+			if task == nil { // found by its line, so completed: never open
+				moved = completed
+			}
+			return err
+		}
 		var err error
 		moved, to, err = c.MoveToTarget(strID(at), typed)
 		return err
@@ -77,6 +94,36 @@ var MoveToContext = mkAction("move task", func(m model) (tea.Model, tea.Cmd, err
 	}
 	return m, tea.ClearScreen, nil
 })
+
+// completeInstead is Enter on done (in any spelling, from a tab other
+// than done's): what x does on the task the input was opened for, found
+// by its line as a move finds it (completeShown). The input closes, and
+// x's question about open subtasks, its status lines and its selection
+// follow. A failure to save (another htt busy, a read-only directory)
+// says what x's says, and the input stays open to try again, as it
+// does for a move.
+func completeInstead(m model) (tea.Model, tea.Cmd, error) {
+	next, cmd, err := completeShown(m, m.editIndex, m.editRaw)
+	nm, ok := next.(model)
+	if !ok {
+		return next, cmd, err
+	}
+	if err != nil && !errors.Is(err, errUnavailable) { // completeShown said why
+		return nm, cmd, err
+	}
+	nm.closeInput()
+	if cmd == nil {
+		cmd = tea.ClearScreen
+	}
+	return nm, cmd, err
+}
+
+// editingCompleted reports whether the task the input was opened for is
+// completed already, by its line: Enter on done moves it as it is.
+func (m model) editingCompleted() bool {
+	t, err := domain.NewTask(m.editRaw)
+	return err == nil && t.Completed
+}
 
 // refusedMove says why the task can't move to the context typed, the
 // name in the input trimmed, from current, when err is a refusal
@@ -163,6 +210,10 @@ func (m model) movePreview() string {
 		switch {
 		case err != nil, name == m.context.Name:
 			return ""
+		case domain.MovesToDone(value) && m.editingCompleted():
+			line = m.styles.muted.Render("  already completed; moves as it is")
+		case domain.MovesToDone(value):
+			line = m.styles.muted.Render("  completes the task, as x does")
 		case !exists:
 			line = m.styles.muted.Render("  new context ") + name
 		case name != value:

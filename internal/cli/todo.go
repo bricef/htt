@@ -196,7 +196,8 @@ A task added to done is added completed, as if added to the current
 context and completed there at once (htt todo do): marked x, completed
 today, created today unless it gives a date, and annotated
 context:NAME with the current context, whose own list is left as it
-is.`,
+is. A task typed already completed goes as it is: its dates kept,
+context:NAME added only when it has no context:.`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := noContextFlag("add-to names its context; htt todo add --context NAME adds to one too"); err != nil {
@@ -232,9 +233,10 @@ is.`,
 // addCompleted is `htt todo add-to done`: the task typed as args, with
 // its --due, added to done completed, as if added to the current
 // context and completed there at once (domain.AddCompleted),
-// and says so as do does. The done file holds no subtasks, so --under
-// is refused, as it was; and so is a current context of done, which no
-// task is done in.
+// and says so as do does; a task typed already completed is added as
+// it is, and htt says it added it. The done file holds no subtasks, so
+// --under is refused, as it was; and so is a current context of done,
+// which no task is done in.
 func addCompleted(args []string) error {
 	switch {
 	case addToUnder != "":
@@ -253,10 +255,15 @@ func addCompleted(args []string) error {
 	if from == domain.DoneContextName {
 		return errors.New("add task to done: the current context is done, and a task completed is annotated with the context it was done in: switch to that context first")
 	}
+	already := task.Completed // goes as it is
 	if err := domain.AddCompleted(repo(), from, task); err != nil {
 		return fmt.Errorf("add task to done: %w", err)
 	}
-	printCompleted([]*domain.Task{task})
+	if already {
+		fmt.Printf("Added: %v to %v\n", task.ConsoleString(), (&domain.Context{Name: domain.DoneContextName}).ConsoleString())
+	} else {
+		printCompleted([]*domain.Task{task})
+	}
 	warnTypedDone(task)
 	return nil
 }
@@ -474,7 +481,13 @@ Moving a task to done completes it, exactly as htt todo do does: it's
 marked done today and annotated with the context it came from. A task
 with open subtasks asks first, on the terminal; without one, give
 --leave-subtasks or --with-subtasks, do's answers, which only a move to
-done takes.`,
+done takes.
+
+A task already completed goes as it is, rather than being completed
+again: its dates and annotations kept (so a done task deleted to the
+archive goes back as it was), context:NAME added only when it has no
+context:. It goes alone, nothing asked: its subtasks stay, unless
+--with-subtasks completes its open ones and takes them along.`,
 	Aliases: []string{"mv"},
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -493,7 +506,7 @@ done takes.`,
 		// itself, it's the move's own refusal: done is the task's
 		// context.
 		if toDone && ctx.Name != domain.DoneContextName {
-			return completeTask(ctx, args[0])
+			return completeTask(ctx, args[0], true)
 		}
 		// The task is found (--expect) and the target named
 		// (MoveToTarget) in one transaction.

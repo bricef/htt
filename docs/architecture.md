@@ -95,6 +95,7 @@ Persistent methods that go through the repo:
 - `Move(strID, toName string) ([]*Task, error)` (the task and its subtree)
 - `MoveToTarget(strID, typed string) ([]*Task, string, error)` (`Move` to the context `ContextTarget` names for a name as the user typed it, applied in the move's transaction; the TUI's `m`)
 - `Complete(strID string, subtasks Subtasks) ([]*Task, error)`
+- `IntoDone(strID string, subtasks Subtasks) (moved *Task, completed []*Task, error)` (`move N done`, the TUI's `m` with done; below)
 - `SetPriority(strID, priority string) (snapshot, mutated *Task, error)`
 - `IncreasePriority(strID string) (snapshot, mutated *Task, error)`
 - `DecreasePriority(strID string) (snapshot, mutated *Task, error)`
@@ -103,12 +104,15 @@ Persistent methods that go through the repo:
 - `Unnest(strID string) (*Task, error)`
 - `NestUnderPrevious(strID string) (*Task, error)`, `UnnestOneLevel(strID string) (*Task, error)` (the TUI's Tab and Shift-Tab)
 
-A task sent to `done` is completed, never moved (`MovesToDone` says
-which names mean done): the CLI's `move` and the TUI's `m` call the
-same code as `do` and `x` for it, and `add-to done` calls
-`AddCompleted(r, from, task)`, a function that adds the task to done
-completed, as if added to `from` and completed there at once
-(`markCompleted`, then the append `Complete` makes). `Move` itself
+An open task sent to `done` is completed, never moved as it is
+(`MovesToDone` says which names mean done): the CLI's `move` and the
+TUI's `m` call `IntoDone(strID, subtasks)`, which completes an open
+task with `Complete`, the code `do` and `x` run, and sends a task
+already completed as it is, alone, adding only `context:` when it has
+none (`keepCompleted`). `add-to done` calls `AddCompleted(r, from,
+task)`, a function that adds the task to done completed, as if added
+to `from` and completed there at once (`markCompleted`, then the
+append `Complete` makes), or, typed completed, as it is. `Move` itself
 still appends to done as it does to the archive; no command reaches it
 with done.
 
@@ -582,10 +586,11 @@ the number, `(parent done)` after a done parent; `--flat`, sorted and
 filtered views and `search` print the plain list.
 
 `todo do` (`complete.go`: `completeTask`, which `todo move N done`
-calls too, with the same two flags) asks before completing a task
-with open subtasks: `onTerminal` (stdin and stdout both terminals, the
-REPL's check too) or it fails naming `--leave-subtasks` and
-`--with-subtasks`. The question runs through `runOnTerminal`, so in
+calls too, with the same two flags, through `IntoDone`, and without
+the question for a task already completed) asks before completing a
+task with open subtasks: `onTerminal` (stdin and stdout both
+terminals, the REPL's check too) or it fails naming
+`--leave-subtasks` and `--with-subtasks`. The question runs through `runOnTerminal`, so in
 the REPL it takes the terminal from readline as the TUI does, and
 `readAnswer` reads one line a byte at a time, taking nothing after
 it; only `x` and `A`, exactly, answer.
@@ -699,11 +704,12 @@ a line runs).
   completes; the preview is `domain.ContextTarget` over that listing:
   the new context Enter would make, the name it stores when that
   isn't what's typed, or, for done (`domain.MovesToDone`), that Enter
-  completes the task. Enter goes through `onShown`, which finds the
-  task by its line, and calls `Context.MoveToTarget`, which lists the
-  contexts and applies `ContextTarget` inside the move's transaction,
-  so the context the task goes to is the one there then, in whatever
-  case; `Move` refuses the context the task is in (`ErrMoveToCurrent`:
+  completes the task, or, for a task already completed
+  (`editingCompleted`, by its line), that it moves as it is. Enter
+  goes through `onShown`, which finds the task by its line, and calls
+  `Context.MoveToTarget`, which lists the contexts and applies
+  `ContextTarget` inside the move's transaction, so the context the
+  task goes to is the one there then, in whatever case; `Move` refuses the context the task is in (`ErrMoveToCurrent`:
   any spelling of it names it). A refusal or a failure keeps the
   input open; a task gone closes it. Then `refresh`, `showTasks(-1)`
   (the cursor's row, so the task that took the moved one's place) and
@@ -713,7 +719,9 @@ a line runs).
   `completeShown`, `x`'s own action, on the task the input was opened
   for, so `x`'s question about open subtasks, its status lines and its
   selection follow; a failure to save keeps the input open, as a
-  move's does.
+  move's does. A task already completed takes the move's own path,
+  calling `Context.IntoDone` in place of `MoveToTarget`: it goes as it
+  is, alone, and nothing is asked.
 - **Watching** (`watch.go`). `Init` starts a tick (`watchMsg`) each
   second for a list with a file (`ContextPath`); each tick stats it
   (`look`) and, when it's another file (an atomic replacement), or

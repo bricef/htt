@@ -22,7 +22,6 @@ func TestAddCompleted_IsAddThenComplete(t *testing.T) {
 		"call the bank",
 		"(B) call the bank +money due:2026-12-10",
 		"2026-12-01 write the letter",
-		"x 2026-01-02 already done context:home",
 	} {
 		t.Run(typed, func(t *testing.T) {
 			added, direct := newRepo(t), newRepo(t)
@@ -51,6 +50,33 @@ func TestAddCompleted_IsAddThenComplete(t *testing.T) {
 				t.Errorf("the task is %q; want it completed, from work, as done holds it: %q", got.Raw, last)
 			}
 			wantLines(t, "work", rawsOf(t, direct, "work"), "Plan id:1", "Write p:1", "Other")
+		})
+	}
+}
+
+// A task typed already completed goes into done as it is, as IntoDone
+// sends one: its dates and annotations kept, no created date stamped,
+// and context: added, naming the context, only when it has none.
+func TestAddCompleted_ACompletedTaskGoesAsItIs(t *testing.T) {
+	for typed, want := range map[string]string{
+		"x 2026-01-02 2026-01-01 done before context:home": "x 2026-01-02 2026-01-01 done before context:home",
+		"x 2026-01-02 2026-01-01 done before":              "x 2026-01-02 2026-01-01 done before context:work",
+		"x 2026-01-02 done before +money":                  "x 2026-01-02 done before +money context:work",
+		"x done before":                                    "x done before context:work",
+	} {
+		t.Run(typed, func(t *testing.T) {
+			repo := newRepo(t)
+			seed(t, repo, "work", "Plan")
+			seed(t, repo, "done", "x 2026-01-01 Old context:work")
+			task := mustTask(t, typed)
+			if err := domain.AddCompleted(repo, "work", task); err != nil {
+				t.Fatalf("AddCompleted: %v", err)
+			}
+			if task.Raw != want {
+				t.Errorf("the task is %q, want %q", task.Raw, want)
+			}
+			wantLines(t, "done", rawsOf(t, repo, "done"), "x 2026-01-01 Old context:work", want)
+			wantLines(t, "work", rawsOf(t, repo, "work"), "Plan")
 		})
 	}
 }

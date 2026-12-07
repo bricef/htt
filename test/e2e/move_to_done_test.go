@@ -130,10 +130,6 @@ func TestMoveToDone_IsDo(t *testing.T) {
 			0, "Completed: x " + d + " Pack the van context:todo\n"},
 		{"' DONE '", launch, []string{"4"}, []string{"4", " DONE "},
 			0, "Completed: x " + d + " Pack the van context:todo\n"},
-		{"a line already completed", func(e *env) {
-			e.writeData("todo.txt", "x 2026-01-02 2026-01-01 Old context:work\nOther\n")
-		}, []string{"0"}, []string{"0", "done"},
-			0, "Completed: x " + d + " 2026-01-01 Old context:todo\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -147,6 +143,67 @@ func TestMoveToDone_IsDo(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A task already completed goes into done as it is, rather than being
+// completed again: its dates and annotations kept (the archive's
+// too, so a done task deleted to the archive is restored as it was),
+// and context: added, naming the context it came from, only when it has
+// none. It goes alone, without the question about open subtasks, which
+// stay where they are, naming it; --with-subtasks completes them and
+// takes them along. It says it moved, as a move does.
+func TestMoveToDone_ACompletedTaskGoesAsItIs(t *testing.T) {
+	d := today()
+	cases := []struct {
+		name        string
+		file, lines string // the file it's in, and its lines
+		args        []string
+		stdout      string
+		done, left  string // done.txt and the file after
+	}{
+		{"its context kept", "todo.txt", "x 2026-01-02 2026-01-01 Old context:work\nOther\n",
+			[]string{"todo", "move", "0", "done"},
+			"Moved x 2026-01-02 2026-01-01 Old context:work from todo to done.\n",
+			"x 2026-01-02 2026-01-01 Old context:work\n", "Other\n"},
+		{"no context: gets its own", "todo.txt", "Other\nx 2026-01-02 Old +money\n",
+			[]string{"todo", "move", "1", "Done"},
+			"Moved x 2026-01-02 Old +money context:todo from todo to done.\n",
+			"x 2026-01-02 Old +money context:todo\n", "Other\n"},
+		{"restored from the archive", "archive.txt", "x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01\nopen archived-from:todo deleted-on:2026-03-01\n",
+			[]string{"todo", "move", "--context", "archive", "0", "done"},
+			"Moved x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01 from archive to done.\n",
+			"x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01\n",
+			"open archived-from:todo deleted-on:2026-03-01\n"},
+		{"its subtasks stay, with no terminal and no flag", "todo.txt", "x 2026-01-05 Plan id:1\nBook p:1\nx 2026-01-06 Call p:1\nOther\n",
+			[]string{"todo", "move", "0", "done"},
+			"Moved x 2026-01-05 Plan id:1 context:todo from todo to done.\n",
+			"x 2026-01-05 Plan id:1 context:todo\n", "Book p:1\nx 2026-01-06 Call p:1\nOther\n"},
+		{"--with-subtasks completes the open ones too", "todo.txt", "x 2026-01-05 Plan id:1\nBook p:1\nx 2026-01-06 Call p:1\nOther\n",
+			[]string{"todo", "move", "0", "done", "--with-subtasks"},
+			"Moved x 2026-01-05 Plan id:1 context:todo from todo to done.\nCompleted: x " + d + " Book p:1 context:todo\n",
+			"x 2026-01-05 Plan id:1 context:todo\nx " + d + " Book p:1 context:todo\n", "x 2026-01-06 Call p:1\nOther\n"},
+		{"--expect after the numbers shifted", "todo.txt", "(A) Zed\nx 2026-01-02 Old\n",
+			[]string{"todo", "move", "0", "done", "--expect", "x 2026-01-02 Old"},
+			"Moved x 2026-01-02 Old context:todo from todo to done.\n",
+			"x 2026-01-02 Old context:todo\n", "(A) Zed\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.writeData(c.file, c.lines)
+			r := e.mustRun(c.args...)
+			assertEqual(t, "stdout", r.stdout, c.stdout)
+			assertEqual(t, "stderr", r.stderr, "")
+			assertEqual(t, "done.txt", e.readData("done.txt"), c.done)
+			assertEqual(t, c.file, e.readData(c.file), c.left)
+		})
+	}
+
+	// do, by contrast, completes it again, as it always has.
+	e := newEnv(t)
+	e.writeData("todo.txt", "x 2026-01-02 2026-01-01 Old context:work\n")
+	r := e.mustRun("todo", "do", "0")
+	assertEqual(t, "do: stdout", r.stdout, "Completed: x "+d+" 2026-01-01 Old context:todo\n")
 }
 
 // From the done file itself, done is the task's own context: refused,
@@ -223,12 +280,14 @@ func TestMoveToDone_AndBackLinksUp(t *testing.T) {
 	assertEqual(t, "done.txt", e.readData("done.txt"), "")
 }
 
-// The agent guide (htt help agents) says a move into done completes
-// the task, as do does, and needs do's answer about open subtasks.
+// The agent guide (htt help agents) says a move into done completes an
+// open task, as do does, and needs do's answer about open subtasks, and
+// that a task already completed moves as it is.
 func TestMoveToDone_TheAgentGuideSaysSo(t *testing.T) {
 	guide := strings.Join(strings.Fields(repoText(t, "docs/agents.md")), " ")
 	for _, want := range []string{
-		"Moving a task to `done` completes it, exactly as `do` does",
+		"Moving an open task to `done` completes it, exactly as `do` does",
+		"a task already completed moves there as it is",
 		"`do` (or `move` to `done`) on a task with open subtasks needs `--leave-subtasks`",
 	} {
 		if !strings.Contains(guide, want) {
@@ -241,7 +300,7 @@ func TestMoveToDone_TheAgentGuideSaysSo(t *testing.T) {
 func TestMoveToDone_Help(t *testing.T) {
 	e := newEnv(t)
 	move := e.mustRun("todo", "move", "--help").stdout
-	for _, want := range []string{"completes it", "htt todo do", "--leave-subtasks", "--with-subtasks"} {
+	for _, want := range []string{"completes it", "htt todo do", "--leave-subtasks", "--with-subtasks", "already completed goes as it is"} {
 		if !strings.Contains(move, want) {
 			t.Errorf("move's help should say %q:\n%s", want, move)
 		}

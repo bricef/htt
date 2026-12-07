@@ -34,6 +34,23 @@ func TestAddToDone_AddsTheTaskCompleted(t *testing.T) {
 			"x (B) "+d+" 2026-12-01 write the letter +money due:2026-12-10 context:work\n")
 }
 
+// A task typed already completed is added as it is, rather than
+// completed again: its dates and annotations kept, and context:, naming
+// the current context, added only when it has none. add-to says it
+// added it.
+func TestAddToDone_ACompletedTaskGoesAsItIs(t *testing.T) {
+	e := newEnv(t)
+	r := e.mustRun("todo", "add-to", "done", "x 2026-01-02 2026-01-01 paid the rent")
+	assertEqual(t, "stdout", r.stdout, "Added: x 2026-01-02 2026-01-01 paid the rent context:todo to done\n")
+	r = e.mustRun("todo", "add-to", "done", "--", "x 2026-01-03 called home context:home")
+	assertEqual(t, "stdout", r.stdout, "Added: x 2026-01-03 called home context:home to done\n")
+	assertEqual(t, "done.txt", e.readData("done.txt"),
+		"x 2026-01-02 2026-01-01 paid the rent context:todo\nx 2026-01-03 called home context:home\n")
+	if got := e.dataFilesNamed("todo.txt"); len(got) != 0 {
+		t.Errorf("the current context's file was made: %q", got)
+	}
+}
+
 // add-to done with --under is refused, as it was (the done file holds
 // no subtasks); so is add-to done with the done file as the current
 // context, which no task was done in.
@@ -98,7 +115,7 @@ func TestAddToDone_WarnsAboutTheDatesTyped(t *testing.T) {
 func TestAddToDone_Help(t *testing.T) {
 	e := newEnv(t)
 	help := e.mustRun("todo", "add-to", "--help").stdout
-	for _, want := range []string{"completed", "context:"} {
+	for _, want := range []string{"completed", "context:", "already completed goes as it is"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("add-to's help should say %q:\n%s", want, help)
 		}

@@ -47,20 +47,39 @@ Beyond the plan, or differing from it:
   the TUI's Enter on done says what `x`'s says and keeps the input
   open with `done`, as a failed move does; a task changed elsewhere
   closes it, as for a move.
-- **Already-completed lines** do what `do` does (decision 6), shown:
+- **A task already completed goes into done as it is** (a follow-up on
+  review, superseding decision 6, which did what `do` does and
+  completed it again: Brice's intent was that open tasks never land in
+  done unmarked, and the literal "same as x" shouldn't lose a task's
+  completion). `move N done`, the TUI's `m` with done and `add-to
+  done` with a typed `x …` line keep its line, dates and annotations
+  (the archive's `archived-from:`/`deleted-on:` too), adding only
+  `context:`, for the context it came from, when it has none. It goes
+  alone and nothing is asked: its subtasks stay, naming it, as `do`
+  leaves them with `--leave-subtasks`; `--with-subtasks` completes its
+  open ones and sends them too, as `do`'s does. The domain's
+  `Context.IntoDone(strID, subtasks)` decides, in the move's
+  transaction: an open task goes to `Complete`, so open tasks are
+  exactly as before. `do` and `x` on such a task still complete it
+  again. The CLI says it moved, in move's words; the TUI says `Moved
+  "Plan" to done.`, its preview `already completed; moves as it is`:
 
   ```
   $ htt todo move 3 done        # x 2026-01-02 2026-01-01 Old done by hand context:work
-  Completed: x 2026-12-07 2026-01-01 Old done by hand context:todo
-  $ htt todo move --context archive 0 done   # x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01
-  Completed: x 2026-12-07 Restored context:archive archived-from:done deleted-on:2026-03-01
+  Moved x 2026-01-02 2026-01-01 Old done by hand context:work from todo to done.
+  $ htt todo move 3 done        # x 2026-01-03 Typed by hand
+  Moved x 2026-01-03 Typed by hand context:todo from todo to done.
+  $ htt todo move 0 done        # x 2026-01-05 Plan id:1, its open subtask Book p:1 staying
+  Moved x 2026-01-05 Plan id:1 context:todo from todo to done.
+  $ htt todo move --context archive 0 done
+  Moved x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01 from archive to done.
+  $ htt todo add-to done 'x 2026-01-02 2026-01-01 paid the rent'
+  Added: x 2026-01-02 2026-01-01 paid the rent context:todo to done
   ```
-
-  `add-to done 'x 2026-01-02 2026-01-01 typed'` likewise gives
-  `x 2026-12-07 2026-01-01 typed context:todo`.
 - **The agent guide has a test** (`TestMoveToDone_TheAgentGuideSaysSo`)
-  that it says a move into done completes the task and needs `do`'s
-  answer about open subtasks.
+  that it says a move into done completes an open task, needs `do`'s
+  answer about open subtasks, and moves a task already completed as it
+  is.
 
 The tests were written first and seen failing, as each commit says.
 **Mutations**, each made by hand and caught:
@@ -85,14 +104,24 @@ The tests were written first and seen failing, as each commit says.
 | a failure to save closing the input | `TestMoveToDone_AFailureStaysOpen` |
 | the input left open after completing | `TestMoveToDone_IsX` |
 | add-to done's date warning not given; given for the first line with the task's text; for the typed task (no line); with the file read through the warning repository | `TestAddToDone_WarnsAboutTheDatesTyped` |
+| a task already completed completed again by `IntoDone` (as before) | `TestIntoDone_ACompletedTaskGoesAsItIs`, `TestMoveToDone_ACompletedTaskGoesAsItIs`, the TUI's `…_ACompletedTaskMovesAsItIs` |
+| `context:` overwritten when it has one | `TestIntoDone_…`, `TestAddCompleted_ACompletedTaskGoesAsItIs`, both e2e `…_ACompletedTaskGoesAsItIs` |
+| no `context:` added when it has none | the same |
+| a task already completed taking its subtree (`Move`'s branch for done) | `TestIntoDone_ACompletedTaskGoesAsItIs`, `TestMoveToDone_ACompletedTaskGoesAsItIs`, the TUI's |
+| `--with-subtasks` ignored for it | `TestIntoDone_ACompletedTaskWithItsSubtasks`, the e2e `--with-subtasks` case |
+| `IntoDone` from done not refused | `TestIntoDone_FromDoneIsRefused` |
+| the CLI asking about its subtasks | the e2e case with no terminal and no flag |
+| the CLI's move into done calling `Complete`, as `do` | `TestMoveToDone_ACompletedTaskGoesAsItIs` |
+| `do` sending it as it is (`do` changed) | the same test's `do` check |
+| the CLI saying `Completed:` for it | `TestMoveToDone_ACompletedTaskGoesAsItIs` |
+| `AddCompleted` completing a typed `x …` line again | `TestAddCompleted_ACompletedTaskGoesAsItIs`, `TestAddToDone_ACompletedTaskGoesAsItIs` |
+| add-to done saying `Completed:` for it | `TestAddToDone_ACompletedTaskGoesAsItIs` |
+| the TUI's `m` with done running `x`'s action on it (the question) | `TestMoveToDone_ACompletedTaskMovesAsItIs` |
+| the TUI's `m` moving its subtree | the same |
+| the preview saying it completes | `TestMoveToDone_ThePreviewSaysItCompletes` |
 
 **Left for Brice:**
 
-- **Restoring a done task from the archive.** `move --context archive
-  N done` used to put a deleted done task back as it was; now, as
-  `do --context archive N` always did, it's completed again: today's
-  date, `context:archive` in place of the context it was done in. A
-  done task can go back intact only by editing the files.
 - **`add-to done` takes the current context** for `context:`, and
   `add-to` refuses `--context`, so a script or an agent can't name the
   context the task was done in without switching (`add-to done
@@ -160,7 +189,10 @@ From Brice's brief (2026-12-07), and the choices it left open:
    The marking is the domain's: `Context.AddCompleted`, beside
    `Complete`, shares `markCompleted` and the append to done with it.
 
-6. **A line already completed** (`x …`, in a context's file by hand,
+6. *Superseded on review (see the Outcome): a task already completed
+   goes into done as it is.*
+
+   **A line already completed** (`x …`, in a context's file by hand,
    or in the archive) moved into done does what `do` does with it:
    `do` marks it again, so its completion date becomes today, its
    created date stays, and its `context:` becomes the context it's

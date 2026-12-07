@@ -122,20 +122,58 @@ func TestMoveToDone_IsX(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a line already completed", func(t *testing.T) {
-		seed := map[string][]string{"todo": {"x 2026-01-02 2026-01-01 Old context:work", "Other"}}
-		did := selectRow(t, contextsModel(t, seed, "todo"), 0)
-		moved := selectRow(t, contextsModel(t, seed, "todo"), 0)
+}
 
-		did = keys(t, did, runes("x")...)
-		moved = keys(t, moved, moveToDone("done")...)
+// A task already completed moves into done as it is, as `htt todo move
+// N done` moves it (Context.IntoDone): no question about its open
+// subtasks, which stay; its line kept, context: added only when it has
+// none; the status line says it moved, and the input closes. From the
+// archive tab, a done task deleted there is restored as it was. x, by
+// contrast, completes it again, as it always has.
+func TestMoveToDone_ACompletedTaskMovesAsItIs(t *testing.T) {
+	seed := map[string][]string{
+		"todo":    {"x 2026-01-05 Plan id:1", "Book p:1", "Other", "x 2026-01-02 2026-01-01 Old context:work"},
+		"archive": {"x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01"},
+	}
+	m := selectRow(t, contextsModel(t, seed, "todo"), 0)
+	m = keys(t, m, moveToDone("done")...)
+	if m.asking != nil {
+		t.Fatalf("m with done asked about the subtasks of a task already completed: %q", m.status)
+	}
+	if m.status != `Moved "Plan" to done.` {
+		t.Errorf("status %q", m.status)
+	}
+	if m.input != inputClosed {
+		t.Errorf("the input is still open")
+	}
+	if got := lines(t, m, "done"); !slices.Equal(got, []string{"x 2026-01-05 Plan id:1 context:todo"}) {
+		t.Errorf("done = %q", got)
+	}
+	if got := lines(t, m, "todo"); !slices.Equal(got, []string{"Book p:1", "Other", "x 2026-01-02 2026-01-01 Old context:work"}) {
+		t.Errorf("todo = %q", got)
+	}
 
-		sameTUI(t, "a line already completed", moved, did)
-		today := time.Now().Format("2006-01-02")
-		if got := lines(t, did, "done"); !slices.Equal(got, []string{"x " + today + " 2026-01-01 Old context:todo"}) {
-			t.Errorf("done = %q", got)
-		}
-	})
+	m = selectRow(t, m, 2)
+	m = keys(t, m, moveToDone("Done")...)
+	if got := lines(t, m, "done"); !slices.Equal(got, []string{"x 2026-01-05 Plan id:1 context:todo", "x 2026-01-02 2026-01-01 Old context:work"}) {
+		t.Errorf("done = %q (status %q)", got, m.status)
+	}
+
+	a := selectRow(t, contextsModel(t, seed, "archive"), 0)
+	a = keys(t, a, moveToDone("done")...)
+	if got := lines(t, a, "done"); !slices.Equal(got, []string{"x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01"}) {
+		t.Errorf("restored from the archive: done = %q (status %q)", got, a.status)
+	}
+	if got := lines(t, a, "archive"); len(got) != 0 {
+		t.Errorf("archive = %q", got)
+	}
+
+	x := selectRow(t, contextsModel(t, seed, "todo"), 3)
+	x = keys(t, x, runes("x")...)
+	today := time.Now().Format("2006-01-02")
+	if got := lines(t, x, "done"); !slices.Equal(got, []string{"x " + today + " 2026-01-01 Old context:todo"}) {
+		t.Errorf("x: done = %q", got)
+	}
 }
 
 // A task with open subtasks: m with done asks x's question, on the
@@ -208,6 +246,11 @@ func TestMoveToDone_ThePreviewSaysItCompletes(t *testing.T) {
 		m = send(t, m, typed(name)...)
 		viewHas(t, m, "  completes the task, as x does")
 	}
+	m := contextsModel(t, map[string][]string{"todo": {"x 2026-01-02 Old", "Other"}}, "todo")
+	m = selectRow(t, m, 0)
+	m = send(t, m, keyPress("m"))
+	m = send(t, m, typed("Done")...)
+	viewHas(t, m, "  already completed; moves as it is")
 }
 
 // Another htt busy with the files: the status line says what x's says,

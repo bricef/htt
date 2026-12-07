@@ -56,6 +56,7 @@ func safeEnv(t *testing.T) *env {
 
 // started is an htt process started by start, with its output.
 type started struct {
+	e              *env
 	args           []string
 	cmd            *exec.Cmd
 	stdout, stderr bytes.Buffer
@@ -64,7 +65,7 @@ type started struct {
 // start starts htt with args, as run does, killed at ctx's deadline.
 func (e *env) start(ctx context.Context, args ...string) *started {
 	e.t.Helper()
-	p := &started{args: args}
+	p := &started{e: e, args: args}
 	p.cmd = exec.CommandContext(ctx, binaryPath, append([]string{"--no-color"}, args...)...)
 	p.cmd.Env = append(append(e.homeEnv(), "PATH="+os.Getenv("PATH")), e.extraEnv...)
 	p.cmd.Stdout, p.cmd.Stderr = &p.stdout, &p.stderr
@@ -75,12 +76,37 @@ func (e *env) start(ctx context.Context, args ...string) *started {
 }
 
 // wait waits for p and fails the test if it didn't exit 0.
+//
+// On Windows, a process that gave up waiting for the lock ("another htt
+// is busy", domain.ErrBusy, which changes nothing) is run again, as its
+// user would, up to busyRetries times. There, a slow CI runner can keep
+// the last of these tests' twenty-odd queued processes waiting longer
+// than htt's 5 s for the lock; that bound isn't what the tests are
+// about, whether every change lands is. Elsewhere busy still fails the
+// test, so a change that makes htt busy more often shows up.
 func (p *started) wait(t *testing.T) {
 	t.Helper()
-	if err := p.cmd.Wait(); err != nil {
-		t.Errorf("htt %s: %v\nstdout:\n%s\nstderr:\n%s", strings.Join(p.args, " "), err, p.stdout.String(), p.stderr.String())
+	err := p.cmd.Wait()
+	stdout, stderr := p.stdout.String(), p.stderr.String()
+	for tries := 0; err != nil && runtime.GOOS == "windows" && strings.Contains(stderr, busyText) && tries < busyRetries; tries++ {
+		t.Logf("htt %s was busy; running it again", strings.Join(p.args, " "))
+		r := p.e.run(p.args...)
+		stdout, stderr = r.stdout, r.stderr
+		if err = nil; r.exitCode != 0 {
+			err = fmt.Errorf("exit status %d", r.exitCode)
+		}
+	}
+	if err != nil {
+		t.Errorf("htt %s: %v\nstdout:\n%s\nstderr:\n%s", strings.Join(p.args, " "), err, stdout, stderr)
 	}
 }
+
+// busyText is what htt says when it gave up waiting for the lock, and
+// busyRetries how often wait runs such a process again on Windows.
+const (
+	busyText    = "another htt is busy with your files"
+	busyRetries = 3
+)
 
 // concurrently is how many htt processes the tests run at once.
 const concurrently = 20

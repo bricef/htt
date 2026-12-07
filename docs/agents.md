@@ -95,7 +95,9 @@ target if no context has that name, so check the name in `htt todo
 status` first. Moving an open task to `done` completes it, exactly as
 `do` does (marked done today, annotated with the context it was in),
 and a task already completed moves there as it is: to complete a
-task, use `do`.
+task, use `do`. Don't add a task to `done`: it's added completed, but
+annotated with the user's current context, whatever `--context` says;
+add it to its context, then `do` it.
 
 Nothing may wait for a person. `do` (or `move` to `done`) on a task
 with open subtasks needs `--leave-subtasks` (complete it alone) or

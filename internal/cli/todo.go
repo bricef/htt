@@ -66,15 +66,43 @@ how the user typed it.
 --under N adds the task as a subtask of task N: the task gets p:ID,
 and task N gets id:ID if it has none (the smallest number no id: or
 p: in the file uses). The subtask goes after task N's last subtask,
-or among them by priority, so the numbers below it shift by one.`,
+or among them by priority, so the numbers below it shift by one.
+
+Added to done (--context done), the task is added completed, as
+htt todo add-to done adds it: annotated context:NAME with the current
+context, or, typed already completed, as it is. With done itself the
+current context, there's no context the task was done in, so it's
+refused.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		toDone, err := addsToDone()
+		if err != nil {
+			return err
+		}
+		if toDone {
+			return addCompleted(args, addDue, addUnder)
+		}
 		ctx, err := todoContext()
 		if err != nil {
 			return err
 		}
 		return addTask(ctx, args, addDue, addUnder)
 	},
+}
+
+// addsToDone reports whether add adds to the done file: --context names
+// it (in any case, spaces aside, as contextNamed reads the name), or,
+// without --context, it's the current context. Such a task is added
+// completed (addCompleted), as add-to done adds it.
+func addsToDone() (bool, error) {
+	if todoContextName != "" {
+		return domain.MovesToDone(todoContextName), nil
+	}
+	current, err := repo().CurrentContextName()
+	if err != nil {
+		return false, fmt.Errorf("read the current context: %w", err)
+	}
+	return current == domain.DoneContextName, nil
 }
 
 // addTask adds the task typed as args to ctx, with its --due, and
@@ -204,7 +232,7 @@ context:NAME added only when it has no context:.`,
 			return err
 		}
 		if domain.MovesToDone(args[0]) {
-			return addCompleted(args[1:])
+			return addCompleted(args[1:], addToDue, addToUnder)
 		}
 		// The context is named in the transaction the task is added in
 		// (domain.TransactTarget), so a context another htt made
@@ -230,21 +258,21 @@ context:NAME added only when it has no context:.`,
 	},
 }
 
-// addCompleted is `htt todo add-to done`: the task typed as args, with
-// its --due, added to done completed, as if added to the current
-// context and completed there at once (domain.AddCompleted),
-// and says so as do does; a task typed already completed is added as
-// it is, and htt says it added it. The done file holds no subtasks, so
-// --under is refused, as it was; and so is a current context of done,
-// which no task is done in.
-func addCompleted(args []string) error {
+// addCompleted is `htt todo add-to done`, and `htt todo add` into done:
+// the task typed as args, with its due (--due), added to done
+// completed, as if added to the current context and completed there at
+// once (domain.AddCompleted), and says so as do does; a task typed
+// already completed is added as it is, and htt says it added it. The
+// done file holds no subtasks, so under (--under) is refused, as it
+// was; and so is a current context of done, which no task is done in.
+func addCompleted(args []string, due, under string) error {
 	switch {
-	case addToUnder != "":
-		return fmt.Errorf("add subtask of task %s to %s: %w", addToUnder, domain.DoneContextName, domain.ErrNotATree)
+	case under != "":
+		return fmt.Errorf("add subtask of task %s to %s: %w", under, domain.DoneContextName, domain.ErrNotATree)
 	case expectParent != "":
 		return errors.New("--expect-parent needs --under: it's the line of the task --under names")
 	}
-	task, err := typedTask(args, addToDue)
+	task, err := typedTask(args, due)
 	if err != nil {
 		return err
 	}

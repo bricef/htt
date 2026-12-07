@@ -141,6 +141,10 @@ $ htt todo add-to done call the plumber
 Completed: x 2026-05-15 2026-05-15 call the plumber context:todo
 ```
 
+`htt todo add --context done` does the same. With `done` itself the
+current context, adding a task to it is refused: there's no context it
+was done in.
+
 A task that's already completed (`x …`, written so by hand, or a done
 task you deleted to the archive) isn't completed again: moved or added
 to `done`, it goes as it is, its dates and annotations kept, and gets

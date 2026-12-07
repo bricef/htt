@@ -9,7 +9,9 @@ Built as planned on `fix/move-to-done-completes`: the plan; `move N
 done` running `do`'s code (`completeTask`); the TUI's `m` with done
 running `x`'s (`completeShown`, through `completeInstead`); `add-to
 done` adding the task completed; add-to done's date warnings, a commit
-of its own; the docs. What each says:
+of its own; the docs. Then two follow-ups on review, each a commit:
+a task already completed goes into done as it is, and `add` into done
+is `add-to done` (both below). What each says, for an open task:
 
 ```
 $ htt todo move 2 done
@@ -76,6 +78,33 @@ Beyond the plan, or differing from it:
   $ htt todo add-to done 'x 2026-01-02 2026-01-01 paid the rent'
   Added: x 2026-01-02 2026-01-01 paid the rent context:todo to done
   ```
+- **`add` into done is `add-to done`** (a follow-up on review; this
+  plan had left it out of scope). `htt todo add --context done TEXT`
+  (done in any case, as `MovesToDone` reads it), and `add` while done
+  is the current context, used to add an open task to done. Now they
+  run `add-to done`'s own code (`addCompleted`, with `add`'s `--due`
+  and `--under`): the task is completed, annotated with the current
+  context (the pointer), or kept as it is when typed completed;
+  `--under` is refused; and with the pointer on done there's no
+  context the task was done in, so it's refused with `add-to done`'s
+  words, `--context done` or not. `TestAddIntoDone_IsAddToDone` runs
+  both commands in data directories seeded alike and compares the
+  directories, the output and the exit code:
+
+  ```
+  $ htt todo add --context done call the plumber
+  Completed: x 2026-12-07 2026-12-07 call the plumber context:todo
+  $ htt todo add --context Done --due 2026-12-10 '(B) write the letter'
+  Completed: x (B) 2026-12-07 2026-12-07 write the letter due:2026-12-10 context:todo
+  $ htt todo add --context done --under 0 sub
+  ❌ add subtask of task 0 to done: the done file and the archive don't hold subtasks
+  $ htt todo add call the bank          # done the current context
+  ❌ add task to done: the current context is done, and a task completed is annotated with the context it was done in: switch to that context first
+  ```
+
+  The agent guide tells agents not to add to done: the task would be
+  annotated with the user's current context, whatever `--context`
+  names.
 - **The agent guide has a test** (`TestMoveToDone_TheAgentGuideSaysSo`)
   that it says a move into done completes an open task, needs `do`'s
   answer about open subtasks, and moves a task already completed as it
@@ -119,16 +148,22 @@ The tests were written first and seen failing, as each commit says.
 | the TUI's `m` with done running `x`'s action on it (the question) | `TestMoveToDone_ACompletedTaskMovesAsItIs` |
 | the TUI's `m` moving its subtree | the same |
 | the preview saying it completes | `TestMoveToDone_ThePreviewSaysItCompletes` |
+| `add` into done adding an open task, as before | `TestAddIntoDone_IsAddToDone` |
+| `addsToDone` ignoring the current context | its two done-current cases |
+| `addsToDone` ignoring `--context` | its `--context` cases |
+| `addsToDone` taking `--context done` only as typed | its `' Done '` case |
+| `add` into done given `add-to`'s `--due` and `--under` | its `--due` and `--under` cases |
+| `add-to done` given `add`'s | `TestAddToDone_AddsTheTaskCompleted`, `…_Refusals`, `TestAddIntoDone_IsAddToDone` |
+| the `--under` refusal reading `add-to`'s flag | `TestAddIntoDone_IsAddToDone`'s `--under` case |
 
 **Left for Brice:**
 
-- **`add-to done` takes the current context** for `context:`, and
-  `add-to` refuses `--context`, so a script or an agent can't name the
+- **Adding to done takes the current context** for `context:`, and
+  `add-to` refuses `--context` (and `add --context done` names the
+  file, not the context), so a script or an agent can't name the
   context the task was done in without switching (`add-to done
-  --context work` could). The agent guide doesn't mention `add-to
-  done`.
-- `htt todo add --context done TEXT`, and `add` with done current,
-  still add an open task to done (out of scope, below).
+  --context work` could). The agent guide tells agents not to add to
+  done.
 
 ## Motivation
 
@@ -253,5 +288,6 @@ Tests first, seen failing.
 
 - `htt todo add --context done TEXT`, and `add` while the current
   context is done, still add an open task to done (the TUI refuses a
-  new task in the done tab). Reported to Brice.
+  new task in the done tab). Reported to Brice. *Done on review: see
+  the Outcome.*
 - Changing what `do` does with a line already completed.

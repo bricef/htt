@@ -109,12 +109,15 @@ An open task sent to `done` is completed, never moved as it is
 TUI's `m` call `IntoDone(strID, subtasks)`, which completes an open
 task with `Complete`, the code `do` and `x` run, and sends a task
 already completed as it is, alone, adding only `context:` when it has
-none (`keepCompleted`). `add-to done` calls `AddCompleted(r, from,
-task)`, a function that adds the task to done completed, as if added
-to `from` and completed there at once (`markCompleted`, then the
-append `Complete` makes), or, typed completed, as it is. `Move` itself
-still appends to done as it does to the archive; no command reaches it
-with done.
+none (`keepCompleted`). `add-to done`, and `add` into done
+(`addsToDone`: `--context done`, or done the current context), go
+through the CLI's `addCompleted` to `AddCompleted(r, from, task)`, a
+function that adds the task to done completed, as if added to `from`
+and completed there at once (`markCompleted`, then the append
+`Complete` makes), or, typed completed, as it is; `from` is the
+current context, and when that's done itself the add is refused.
+`Move` itself still appends to done as it does to the archive; no
+command reaches it with done.
 
 `Move` and `Complete` save destination-first so a partial-save failure
 leaves the task in both places (recoverable) rather than neither
@@ -630,9 +633,9 @@ than leaving it to the next load: saving set its `FileLine`, so the
 warning names the line it went to (for `log add --at`, in the day's
 file it went to, wherever in it). These share the once-per-run
 record, so the REPL's reload after the command doesn't repeat them.
-`add-to done` appends its task without reading the done file, so
-`warnTypedDone` reads the file for the task's line only when the task
-has a date to warn about.
+`add-to done` (and `add` into done) appends its task without reading
+the done file, so `warnTypedDone` reads the file for the task's line
+only when the task has a date to warn about.
 
 ## TUI
 

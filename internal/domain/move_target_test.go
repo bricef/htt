@@ -30,6 +30,21 @@ func TestContextTarget_HttsOwnFilesInAnyCase(t *testing.T) {
 	}
 }
 
+// A task sent to done, in any case and with spaces around it, is
+// completed rather than moved (MovesToDone); sent anywhere else, it
+// moves.
+func TestMovesToDone(t *testing.T) {
+	for typed, want := range map[string]bool{
+		"done": true, "Done": true, " DONE ": true, "dOnE": true,
+		"archive": false, "Archive": false, "todo": false, "done list": false,
+		"done_": false, "undone": false, "": false, "!!!": false,
+	} {
+		if got := domain.MovesToDone(typed); got != want {
+			t.Errorf("MovesToDone(%q) = %v, want %v", typed, got, want)
+		}
+	}
+}
+
 // A context there is found whatever the case or the spaces around it,
 // by its own name: itself first, else the first in another case.
 func TestContextTarget_AContextThereInAnyCase(t *testing.T) {

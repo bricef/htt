@@ -402,13 +402,32 @@ another case, or with spaces around the name, is that context (Work is
 work); a new name makes the context, stored as a file name (garden plot
 is garden_plot); a name with no letter or digit is refused, and so is
 the task's own context, however it's spelled. done and archive, in any
-case, are htt's own lists: a task moved there goes as it is.`,
+case, are htt's own lists: a task moved to the archive goes as it is.
+
+Moving a task to done completes it, exactly as htt todo do does: it's
+marked done today and annotated with the context it came from. A task
+with open subtasks asks first, on the terminal; without one, give
+--leave-subtasks or --with-subtasks, do's answers, which only a move to
+done takes.`,
 	Aliases: []string{"mv"},
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		toDone := domain.MovesToDone(args[1])
+		if !toDone && (leaveSubtasks || withSubtasks) {
+			return errors.New("--leave-subtasks and --with-subtasks are for a move into done, which completes the task as htt todo do does")
+		}
+		if err := subtaskFlags(); err != nil {
+			return err
+		}
 		ctx, err := todoContext()
 		if err != nil {
 			return err
+		}
+		// Into done, the task is completed by do's own code. From done
+		// itself, it's the move's own refusal: done is the task's
+		// context.
+		if toDone && ctx.Name != domain.DoneContextName {
+			return completeTask(ctx, args[0])
 		}
 		// The task is found (--expect) and the target named
 		// (MoveToTarget) in one transaction.

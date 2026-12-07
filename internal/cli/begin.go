@@ -21,9 +21,9 @@ Example, for a task you started at 9:30:
 	Args:    cobra.MinimumNArgs(1),
 	Aliases: []string{"wo"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		// It changes no task, so it finds the task (--expect) in the list
 		// it read.

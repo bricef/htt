@@ -45,9 +45,9 @@ one, the task isn't completed, and htt says why.`,
 		if doLeaveSubtasks && doWithSubtasks {
 			return errors.New("--leave-subtasks and --with-subtasks exclude each other: give one")
 		}
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		ref := taskRef(args[0])
 		choice := domain.SubtasksAsk

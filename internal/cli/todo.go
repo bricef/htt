@@ -19,14 +19,27 @@ import (
 
 var TodoCommand = &cobra.Command{
 
-	Use:     "todo",
-	Short:   "Manage todo lists.",
+	Use:   "todo",
+	Short: "Manage todo lists.",
+	Long: `Manage todo lists: one for each context, each a todo.txt file. With
+no command, show the current context's tasks.
+
+Every todo command acts on the current context, or, given --context
+NAME, on that context without switching to it. NAME is a context's
+name, in any case, or done or archive; a name no context has is an
+error, never a new context.
+
+Every command that acts on task N takes --expect LINE, the task's
+whole line: it acts on task N if its line is LINE, or else on the one
+task whose line is LINE, and otherwise changes nothing. So changes
+planned from one listing find their tasks, however the changes before
+them moved the numbers.`,
 	Args:    cobra.NoArgs,
 	Aliases: []string{"t"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		printContext(ctx, false)
 		return nil
@@ -53,9 +66,9 @@ p: in the file uses). The subtask goes after task N's last subtask,
 or among them by priority, so the numbers below it shift by one.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		return addTask(ctx, args, addDue, addUnder)
 	},
@@ -177,6 +190,9 @@ is garden_plot); a name with no letter or digit is refused. done and
 archive, in any case, are htt's own lists.`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := noContextFlag("add-to names its context; htt todo add --context NAME adds to one too"); err != nil {
+			return err
+		}
 		// The context is named in the transaction the task is added in
 		// (domain.TransactTarget), so a context another htt made
 		// meanwhile, in another case, is the one the task goes to. The
@@ -233,9 +249,9 @@ meanwhile, nothing is saved, and htt says where your edit is kept.`,
 	Args:    cobra.ExactArgs(1),
 	Aliases: []string{"e"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		n, err := ctx.Resolve(taskRef(args[0]))
 		if err != nil {
@@ -308,6 +324,9 @@ var editDone = &cobra.Command{
 	Args:    cobra.NoArgs,
 	Aliases: []string{"ed"},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := noContextFlag("edit-done opens the done file, whatever the context"); err != nil {
+			return err
+		}
 		path := repo().ContextPath(domain.DoneContextName)
 		if path == "" {
 			return fmt.Errorf("active repository does not expose a file path")
@@ -322,6 +341,9 @@ var editArchive = &cobra.Command{
 	Args:    cobra.NoArgs,
 	Aliases: []string{"ea"},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := noContextFlag("edit-archive opens the archive, whatever the context"); err != nil {
+			return err
+		}
 		path := repo().ContextPath(domain.ArchiveContextName)
 		if path == "" {
 			return fmt.Errorf("active repository does not expose a file path")
@@ -336,9 +358,9 @@ var deleteTodo = &cobra.Command{
 	Aliases: []string{"rm"},
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var tasks []*domain.Task
 		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
@@ -381,9 +403,9 @@ case, are htt's own lists: a task moved there goes as it is.`,
 	Aliases: []string{"mv"},
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		// The task is found (--expect) and the target named
 		// (MoveToTarget) in one transaction.
@@ -418,9 +440,9 @@ priority, so line numbers shift. Nesting a task under itself or under
 one of its own subtasks is refused.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var task, parent *domain.Task
 		refs := []domain.TaskRef{taskRef(args[0]), parentRef(args[1])}
@@ -446,9 +468,9 @@ go, and it moves to just after the top-level task it was under. Its
 old parent keeps its id:.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var task *domain.Task
 		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
@@ -469,12 +491,12 @@ var random = &cobra.Command{
 	Short: "Select an item at random from the tasklist",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		current, err := repo().CurrentContext()
+		current, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		if len(current.Tasks) == 0 {
-			return errors.New("current context is empty")
+			return fmt.Errorf("%s is empty", current.Name)
 		}
 		task := current.Tasks[rand.Intn(len(current.Tasks))]
 		fmt.Println(task.ConsoleString())
@@ -493,9 +515,9 @@ sorted by priority, so task numbers can change.
 + is short for up: htt todo + 3.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var old, neu *domain.Task
 		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
@@ -526,9 +548,9 @@ change.
 - is short for down: htt todo - 3.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var old, neu *domain.Task
 		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
@@ -554,8 +576,10 @@ change.
 // The first word of args that isn't a flag has to be todo or its
 // alias, and the next one a bare -. A - after todo's command is that
 // command's (`htt todo add - milk` adds "- milk"), and a "--" ends the
-// search, as it ends the flags. The flags it steps over (--no-color,
-// --help) take no value. args itself is left as it is.
+// search, as it ends the flags. A flag's value is stepped over with it
+// (flagTakesValue), as cobra steps over it looking for the command:
+// `htt todo --context work - 3` is down too. args itself is left as it
+// is.
 func minusAsDown(args []string) []string {
 	i := nextWord(args, 0)
 	if i < 0 || (args[i] != TodoCommand.Name() && !TodoCommand.HasAlias(args[i])) {
@@ -571,7 +595,8 @@ func minusAsDown(args []string) []string {
 }
 
 // nextWord is the index of the first word of args from i on that isn't
-// a flag (a bare - is a word), or -1 if a "--" or the end comes first.
+// a flag or a flag's value (a bare - is a word), or -1 if a "--" or the
+// end comes first.
 func nextWord(args []string, i int) int {
 	for ; i < len(args); i++ {
 		switch {
@@ -579,9 +604,36 @@ func nextWord(args []string, i int) int {
 			return -1
 		case len(args[i]) < 2 || args[i][0] != '-':
 			return i
+		case flagTakesValue(args[i]):
+			i++ // its value
 		}
 	}
 	return -1
+}
+
+// flagTakesValue reports whether flag, a word of the command line
+// before todo's command, takes the word after it as its value, as cobra
+// reads the command line to find the command (its stripFlags): a --name
+// or -n without "=" does, unless it's a flag that needs none, such as
+// --no-color. A flag cobra doesn't know takes one too. Help (--help,
+// -h), which cobra adds later, takes none.
+func flagTakesValue(flag string) bool {
+	if strings.Contains(flag, "=") || flag == "--help" || flag == "-h" {
+		return false
+	}
+	local, inherited := TodoCommand.LocalFlags(), TodoCommand.InheritedFlags()
+	name, lookup, orElse := strings.TrimPrefix(flag, "--"), local.Lookup, inherited.Lookup
+	if !strings.HasPrefix(flag, "--") {
+		if len(flag) != 2 {
+			return false // -abc: shorthands run together, which cobra steps over alone
+		}
+		name, lookup, orElse = flag[1:], local.ShorthandLookup, inherited.ShorthandLookup
+	}
+	f := lookup(name)
+	if f == nil {
+		f = orElse(name)
+	}
+	return f == nil || f.NoOptDefVal == ""
 }
 
 var priority = &cobra.Command{
@@ -590,9 +642,9 @@ var priority = &cobra.Command{
 	Args:    cobra.ExactArgs(2),
 	Aliases: []string{"pri", "p"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		var old, neu *domain.Task
 		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
@@ -615,9 +667,9 @@ var replace = &cobra.Command{
 	Args:    cobra.MinimumNArgs(2),
 	Aliases: []string{"r"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		neu, err := domain.NewTask(strings.Join(args[1:], " "))
 		if err != nil {
@@ -657,6 +709,10 @@ deleted tasks: you can switch to them, but no context is made under
 those names. The name actually used is printed.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := noContextFlag("htt todo context shows or switches the current context itself; " +
+			"give --context to the other todo commands to act on a context without switching to it"); err != nil {
+			return err
+		}
 		if len(args) == 0 {
 			current, err := repo().CurrentContext()
 			if err != nil {
@@ -695,10 +751,19 @@ var todoStatus = &cobra.Command{
 	Short:   "Show the current status of todos",
 	Aliases: []string{"?"},
 	Args:    cobra.NoArgs,
+	Long: `Show the contexts you can switch to, the current context, and its
+tasks. With --context, the tasks are that context's, and a line says
+which; the current context stays the one it was.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		current, err := repo().CurrentContext()
+		// The context shown first, so a --context naming none fails
+		// before anything is printed.
+		shown, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
+		}
+		current, err := repo().CurrentContextName()
+		if err != nil {
+			return fmt.Errorf("read the current context: %w", err)
 		}
 		names, err := domain.SwitchableContextNames(repo())
 		if err != nil {
@@ -711,8 +776,11 @@ var todoStatus = &cobra.Command{
 			fmt.Printf("%s ", c.ConsoleString())
 		}
 		fmt.Println()
-		fmt.Printf("Current Context: %s\n", current.ConsoleString())
-		printContext(current, false)
+		fmt.Printf("Current Context: %s\n", (&domain.Context{Name: current}).ConsoleString())
+		if todoContextName != "" {
+			fmt.Printf("Showing Context: %s\n", shown.ConsoleString())
+		}
+		printContext(shown, false)
 		return nil
 	},
 }
@@ -724,9 +792,9 @@ var search = &cobra.Command{
 	Long:    "Search in current context for tasks matching the given expression.\nThe expression is a Go regular expression, matched case-insensitively\nagainst the whole task line (dates, priority and annotations included).",
 	Args:    cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		current, err := repo().CurrentContext()
+		current, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 
 		restr := "(?i)" + strings.Join(args[0:], " ")

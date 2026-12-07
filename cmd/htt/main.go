@@ -39,10 +39,7 @@ func main() {
 	viper.AddConfigPath(".")
 	viper.AddConfigPath(configDir)
 
-	// global flags
-	var nocolor = false
-	cli.RootCmd.PersistentFlags().BoolVarP(&nocolor, vars.NoColorFlag, "", false, "Disable color output for coloured commands")
-	_ = viper.BindPFlag(vars.NoColorFlag, cli.RootCmd.PersistentFlags().Lookup(vars.NoColorFlag))
+	// The global flag, --no-color, is cli's (root.go).
 
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {

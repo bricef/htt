@@ -1184,6 +1184,14 @@ must match exactly. `do`, `delete`, `priority`, `up`, `down`,
 When two tasks have the line and neither is task N, htt can't tell
 which you mean, and changes nothing.
 
+A change rewrites the line of the task it changes: `priority`, `up`
+and `down` its priority, `nest` adds `p:` to the task and `id:` to the
+parent, `add --under` adds `id:` to the parent, and `unnest` drops
+`p:`. For a second change to the same task or parent, give the line
+htt printed after the first (`After:`, `Nested:`, `Under:`,
+`Unnested:`), or list again. In a script, put LINE in single quotes,
+so the shell leaves a `$` or a backtick in it alone.
+
 ## Where your data lives
 
 ```

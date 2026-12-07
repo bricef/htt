@@ -33,8 +33,10 @@ Every command that acts on task N takes --expect LINE, the task's
 whole line: it acts on task N if its line is LINE, or else on the one
 task whose line is LINE, and otherwise changes nothing. So changes
 planned from one listing find their tasks, however the changes before
-them moved the numbers. htt help agents is the guide for scripts and
-LLM agents.`,
+them moved the numbers. A change rewrites its own task's line (a
+priority, an id: or p: tag), so a second change to that task takes the
+line htt printed after the first. htt help agents is the guide for
+scripts and LLM agents.`,
 	Args:    cobra.NoArgs,
 	Aliases: []string{"t"},
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -448,6 +450,11 @@ one of its own subtasks is refused.`,
 		var task, parent *domain.Task
 		refs := []domain.TaskRef{taskRef(args[0]), parentRef(args[1])}
 		err = ctx.OnTasks(refs, func(c *domain.Context, n []string) error {
+			// Two lines that find one task (the task's own line given
+			// for the parent too): say so, not "below itself".
+			if n[0] == n[1] && args[0] != args[1] {
+				return fmt.Errorf("--expect and --expect-parent both found task %s: give each task's own line", n[0])
+			}
 			var err error
 			task, parent, err = c.Nest(n[0], n[1])
 			return err

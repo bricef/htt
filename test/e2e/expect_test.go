@@ -196,6 +196,12 @@ func TestExpect_RefusesATaskNotThereAsExpected(t *testing.T) {
 		{[]string{"todo", "add", "--under", "0", "--expect-parent", "bravo", "foxtrot"}, "2 tasks in todo have that line"},
 		{[]string{"todo", "add", "--under", "1", "--expect-parent", "gone", "foxtrot"}, `task 1 isn't "gone"`},
 		{[]string{"todo", "add", "--expect-parent", "alpha", "foxtrot"}, "--expect-parent needs --under"},
+		// Both lines find one task: say that, not "below itself".
+		{[]string{"todo", "nest", "2", "0", "--expect", "charlie", "--expect-parent", "charlie"},
+			"--expect and --expect-parent both found task 2: give each task's own line"},
+		// A number that isn't one, without --expect: a plain message, no
+		// formatting debris.
+		{[]string{"todo", "delete", "abc"}, `"abc" isn't a task number`},
 		// A line is the task's whole line, as written: not a part of it,
 		// nor another case.
 		{[]string{"todo", "do", "2", "--expect", "charl"}, "no task in todo has that line"},

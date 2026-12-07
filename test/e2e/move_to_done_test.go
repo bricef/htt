@@ -223,6 +223,20 @@ func TestMoveToDone_AndBackLinksUp(t *testing.T) {
 	assertEqual(t, "done.txt", e.readData("done.txt"), "")
 }
 
+// The agent guide (htt help agents) says a move into done completes
+// the task, as do does, and needs do's answer about open subtasks.
+func TestMoveToDone_TheAgentGuideSaysSo(t *testing.T) {
+	guide := strings.Join(strings.Fields(repoText(t, "docs/agents.md")), " ")
+	for _, want := range []string{
+		"Moving a task to `done` completes it, exactly as `do` does",
+		"`do` (or `move` to `done`) on a task with open subtasks needs `--leave-subtasks`",
+	} {
+		if !strings.Contains(guide, want) {
+			t.Errorf("the agent guide should say %q", want)
+		}
+	}
+}
+
 // The help says what a move into done does.
 func TestMoveToDone_Help(t *testing.T) {
 	e := newEnv(t)

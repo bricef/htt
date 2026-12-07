@@ -129,6 +129,18 @@ Completed: x (C) 2026-05-15 2026-05-15 buy milk context:todo
 The first date is when it was completed, the second when it was
 created.
 
+Moving a task to `done` completes it the same way: `htt todo move 1
+done` does exactly what `htt todo do 1` does, and says so in the same
+words. And `htt todo add-to done` adds a task already completed, as if
+you'd added it to the current context and completed it at once, for
+something you've just done (the current context's own list is left as
+it is):
+
+```
+$ htt todo add-to done call the plumber
+Completed: x 2026-05-15 2026-05-15 call the plumber context:todo
+```
+
 The `done` context is just another file — you can browse it like any
 other:
 
@@ -218,8 +230,10 @@ by the same rules, a new name making it: `htt todo move 1 Work` moves
 the task into `work`, `htt todo add-to "garden plot" dig` adds to
 `garden_plot`, and a name with no letter or digit is refused, as is
 moving a task to the context it's in, however that's spelled. `done`
-and `archive`, in any case, are htt's own lists: a task moved there
-goes as it is.
+and `archive`, in any case, are htt's own lists: a task moved or added
+to the archive goes as it is, and one moved or added to `done` is
+completed, as `htt todo do` completes it (see
+[Completing tasks](#completing-tasks)).
 
 ## Finding and changing tasks
 
@@ -540,6 +554,8 @@ $ htt todo show
 ```
 
 `--leave-subtasks` answers `x`, `--with-subtasks` answers `A`.
+`htt todo move N done` completes the task as `do` does, so it asks the
+same question, and takes the same two flags.
 
 **Moving and deleting.** A subtree goes as one. `htt todo move N
 CONTEXT` takes the task and everything below it, and lists them; the
@@ -1301,7 +1317,7 @@ files. The keys:
 | `/`                  | search (see below); `Enter` applies it, `Esc` clears it |
 | `x`                  | complete the task (one with open subtasks asks first: `x`, `A` or any other key to cancel) |
 | `d`                  | delete the task, with its subtasks (they move to the archive) |
-| `m`                  | move the task, with its subtasks, to another context: type its name (`Tab` completes), `Enter` to move, `Esc` to cancel |
+| `m`                  | move the task, with its subtasks, to another context: type its name (`Tab` completes), `Enter` to move, `Esc` to cancel; to `done`, it completes the task, as `x` does |
 | `+` / `-`            | raise / lower its priority                      |
 | `n` or `a`           | add a task: type it, `Enter` to add, `Esc` to cancel |
 | `e`                  | edit the task: change it, `Enter` to save, `Esc` to cancel |
@@ -1393,18 +1409,25 @@ subtasks, to another context. It opens an input for the context's name:
 included (`Ctrl-N` / `Ctrl-P` step through the others that match), and
 while the input is empty the line below lists them. As you type, that
 line says what `Enter` will do when it's more than moving the task to a
-context there: `new context garden_plot` for a name no context has, or
+context there: `new context garden_plot` for a name no context has,
 the name htt will store when it isn't what you typed (`Work` will be
-`work`, as for `c`). `Enter` moves the task as `htt todo move` does: it
-becomes top-level there, ids that clash are renumbered, and a done task
-moved from the done tab back to the context it was completed in links
-up with its subtasks again. You stay on the tab you were on, the cursor
-on the task that took the moved one's place, and the line above the
-keymap says so: `Moved "Book the venue" and 1 subtask to work.` The
-context the task is in (however it's spelled), a name with no letter
-or digit, and a task whose only text is its `p:`, which it would lose
-(`done` and `archive` take it as it is), are refused there, and the
-input stays open to change the name. `Esc` cancels.
+`work`, as for `c`), or, for `done`, `completes the task, as x does`.
+`Enter` moves the task as `htt todo move` does: it becomes top-level
+there, ids that clash are renumbered, and a done task moved from the
+done tab back to the context it was completed in links up with its
+subtasks again. You stay on the tab you were on, the cursor on the task
+that took the moved one's place, and the line above the keymap says
+so: `Moved "Book the venue" and 1 subtask to work.` The context the
+task is in (however it's spelled), a name with no letter or digit, and
+a task whose only text is its `p:`, which it would lose (the archive
+takes it as it is), are refused there, and the input stays open to
+change the name. `Esc` cancels.
+
+`done`, in any case, completes the task instead of moving it: `Enter`
+closes the input and does what `x` does on that task, asking first
+about its open subtasks (`x`, `A`, or any other key to cancel), with
+`x`'s messages. On the done tab, `done` is the task's own context, and
+refused as such.
 
 `f` hands the terminal to your editor (see [Your editor](#your-editor))
 and reloads the file when the editor exits. If no editor is set, or

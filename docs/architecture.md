@@ -103,6 +103,15 @@ Persistent methods that go through the repo:
 - `Unnest(strID string) (*Task, error)`
 - `NestUnderPrevious(strID string) (*Task, error)`, `UnnestOneLevel(strID string) (*Task, error)` (the TUI's Tab and Shift-Tab)
 
+A task sent to `done` is completed, never moved (`MovesToDone` says
+which names mean done): the CLI's `move` and the TUI's `m` call the
+same code as `do` and `x` for it, and `add-to done` calls
+`AddCompleted(r, from, task)`, a function that adds the task to done
+completed, as if added to `from` and completed there at once
+(`markCompleted`, then the append `Complete` makes). `Move` itself
+still appends to done as it does to the archive; no command reaches it
+with done.
+
 `Move` and `Complete` save destination-first so a partial-save failure
 leaves the task in both places (recoverable) rather than neither
 (silent data loss). Every one of them saves through `Context.save`,
@@ -572,9 +581,10 @@ status`, `htt status` and the REPL: the tree, two spaces a level after
 the number, `(parent done)` after a done parent; `--flat`, sorted and
 filtered views and `search` print the plain list.
 
-`todo do` (`complete.go`) asks before completing a task with open
-subtasks: `onTerminal` (stdin and stdout both terminals, the REPL's
-check too) or it fails naming `--leave-subtasks` and
+`todo do` (`complete.go`: `completeTask`, which `todo move N done`
+calls too, with the same two flags) asks before completing a task
+with open subtasks: `onTerminal` (stdin and stdout both terminals, the
+REPL's check too) or it fails naming `--leave-subtasks` and
 `--with-subtasks`. The question runs through `runOnTerminal`, so in
 the REPL it takes the terminal from readline as the TUI does, and
 `readAnswer` reads one line a byte at a time, taking nothing after
@@ -615,6 +625,9 @@ than leaving it to the next load: saving set its `FileLine`, so the
 warning names the line it went to (for `log add --at`, in the day's
 file it went to, wherever in it). These share the once-per-run
 record, so the REPL's reload after the command doesn't repeat them.
+`add-to done` appends its task without reading the done file, so
+`warnTypedDone` reads the file for the task's line only when the task
+has a date to warn about.
 
 ## TUI
 
@@ -684,17 +697,23 @@ a line runs).
   (`model.names`). The other contexts, then `done` and `archive`
   (`moveTargets`), are the text input's suggestions, which Tab
   completes; the preview is `domain.ContextTarget` over that listing:
-  the new context Enter would make, or the name it stores when that
-  isn't what's typed. Enter goes through `onShown`, which finds the
+  the new context Enter would make, the name it stores when that
+  isn't what's typed, or, for done (`domain.MovesToDone`), that Enter
+  completes the task. Enter goes through `onShown`, which finds the
   task by its line, and calls `Context.MoveToTarget`, which lists the
   contexts and applies `ContextTarget` inside the move's transaction,
   so the context the task goes to is the one there then, in whatever
   case; `Move` refuses the context the task is in (`ErrMoveToCurrent`:
-  any spelling of it names it). A refusal or a failure keeps the input
-  open; a task gone closes it. Then `refresh`, `showTasks(-1)` (the
-  cursor's row, so the task that took the moved one's place) and
+  any spelling of it names it). A refusal or a failure keeps the
+  input open; a task gone closes it. Then `refresh`, `showTasks(-1)`
+  (the cursor's row, so the task that took the moved one's place) and
   `listTabs`, so a context the move made has its tab; the pointer is
-  left alone.
+  left alone. Enter on done, from another tab, completes the task
+  instead (`completeInstead`): it closes the input and runs
+  `completeShown`, `x`'s own action, on the task the input was opened
+  for, so `x`'s question about open subtasks, its status lines and its
+  selection follow; a failure to save keeps the input open, as a
+  move's does.
 - **Watching** (`watch.go`). `Init` starts a tick (`watchMsg`) each
   second for a list with a file (`ContextPath`); each tick stats it
   (`look`) and, when it's another file (an atomic replacement), or

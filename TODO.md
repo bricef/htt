@@ -76,6 +76,17 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] Moving a task into done completes it (2026-12-07): `htt todo
+      move N done` is `htt todo do N` (the same files and output, the
+      question about open subtasks, `--leave-subtasks` and
+      `--with-subtasks`, which `move` takes for done only), the TUI's
+      `m` with done does what `x` does, and `htt todo add-to done`
+      adds the task completed, annotated with the current context.
+      They used to put an open task into `done.txt`, which `htt report`
+      counted as added, not completed. A line already completed is
+      completed again, as `do` does: today's date, and the context it
+      was moved from. See
+      `docs/plans/complete/2026-12-07-move-to-done.md`
 - [x] htt for scripts and LLM agents (2026-12-07): `--context NAME` on
       the `todo` commands and `workon` acts on that context without
       switching to it, and refuses a name no context has (was the

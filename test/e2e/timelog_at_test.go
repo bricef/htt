@@ -3,6 +3,7 @@ package e2e
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -363,7 +364,11 @@ func TestLogAt_HelpNamesTheForms(t *testing.T) {
 	for _, args := range [][]string{{"log", "start"}, {"log", "add"}, {"log", "end"}, {"workon"}} {
 		out := e.mustRun(append(args, "--help")...).stdout
 		label := "htt " + strings.Join(args, " ") + " --help"
-		assertContains(t, label, out, `--at time   log it at HH:MM (today), "yesterday HH:MM", "YYYY-MM-DD HH:MM" or YYYY-MM-DDTHH:MM`+"\n")
+		// The flags are padded to the longest: workon's --expect LINE.
+		flag := regexp.MustCompile(`--at time +log it at HH:MM \(today\), "yesterday HH:MM", "YYYY-MM-DD HH:MM" or YYYY-MM-DDTHH:MM\n`)
+		if !flag.MatchString(out) {
+			t.Errorf("%s: no --at line matching %s, got:\n%s", label, flag, out)
+		}
 		assertContains(t, label, out, "so a ts: copied from htt\nlog show works.")
 		assertContains(t, label, out, "A time later than now is refused,\nand nothing is logged.")
 	}

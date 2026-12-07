@@ -49,6 +49,7 @@ one, the task isn't completed, and htt says why.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
+		ref := taskRef(args[0])
 		choice := domain.SubtasksAsk
 		switch {
 		case doLeaveSubtasks:
@@ -56,15 +57,24 @@ one, the task isn't completed, and htt says why.`,
 		case doWithSubtasks:
 			choice = domain.SubtasksComplete
 		default:
-			open, err := ctx.OpenSubtasks(args[0])
+			n, err := ctx.Resolve(ref)
+			if err != nil {
+				return fmt.Errorf("complete task: %w", err)
+			}
+			open, err := ctx.OpenSubtasks(n)
 			if err != nil {
 				return fmt.Errorf("complete task: %w", err)
 			}
 			if len(open) > 0 {
-				return completeAsked(ctx, args[0], open)
+				return completeAsked(ctx, n, open)
 			}
 		}
-		done, err := ctx.Complete(args[0], choice)
+		var done []*domain.Task
+		err = ctx.OnTask(ref, func(c *domain.Context, n string) error {
+			var err error
+			done, err = c.Complete(n, choice)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("complete task: %w", err)
 		}

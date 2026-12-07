@@ -31,6 +31,7 @@ func withMemoryRepo(t *testing.T) *storage.MemoryRepository {
 	SetRepository(repo)
 	addDue = ""
 	addToDue = ""
+	expectLine, expectParent = "", ""
 	logAt = atFlag{}
 	showSortKey = ""
 	showFilters = nil

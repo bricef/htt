@@ -317,6 +317,7 @@ func resetReplFlags() {
 	addDue, addUnder = "", ""
 	addToDue, addToUnder = "", ""
 	doLeaveSubtasks, doWithSubtasks = false, false
+	expectLine, expectParent = "", ""
 	logAt = atFlag{}
 	reportSince, reportSinceGiven = "7d", false
 	reportWeek, reportMonth = false, false

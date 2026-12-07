@@ -88,22 +88,40 @@ func typedTask(args []string, due string) (*domain.Task, error) {
 }
 
 // addInto adds task to ctx, under the task --under names when it names
-// one. to is what follows "add task" in its errors (" to <context>"
-// for add-to).
+// one (the one whose line --expect-parent gives, when it's given). to
+// is what follows "add task" in its errors (" to <context>" for
+// add-to).
 func addInto(ctx *domain.Context, task *domain.Task, under, to string) error {
 	if under == "" {
+		if expectParent != "" {
+			return errors.New("--expect-parent needs --under: it's the line of the task --under names")
+		}
 		if err := ctx.AddTask(task); err != nil {
 			return fmt.Errorf("add task%s: %w", to, err)
 		}
 		return nil
 	}
-	if _, err := ctx.GetTaskByStrId(under); err != nil {
-		return fmt.Errorf("--under: %w", err)
+	// The parent is found in the add's transaction, which may run more
+	// than once; adding changes the task, so each run adds it as given.
+	given := task.Raw
+	err := ctx.OnTask(parentRef(under), func(c *domain.Context, n string) error {
+		again, err := domain.NewTask(given)
+		if err != nil {
+			return err
+		}
+		*task = *again
+		if _, err := c.GetTaskByStrId(n); err != nil {
+			return fmt.Errorf("--under: %w", err)
+		}
+		if err := c.AddSubtask(n, task); err != nil {
+			return fmt.Errorf("add subtask of task %s%s: %w", under, to, err)
+		}
+		return nil
+	})
+	if errors.Is(err, domain.ErrTaskChanged) {
+		return fmt.Errorf("add subtask%s: %w", to, err)
 	}
-	if err := ctx.AddSubtask(under, task); err != nil {
-		return fmt.Errorf("add subtask of task %s%s: %w", under, to, err)
-	}
-	return nil
+	return err
 }
 
 // sayAdded says task was added to ctx: "Added: <task>", then to (" to
@@ -219,7 +237,11 @@ meanwhile, nothing is saved, and htt says where your edit is kept.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		oldTask, err := ctx.GetTaskByStrId(args[0])
+		n, err := ctx.Resolve(taskRef(args[0]))
+		if err != nil {
+			return fmt.Errorf("get task: %w", err)
+		}
+		oldTask, err := ctx.GetTaskByStrId(n)
 		if err != nil {
 			return fmt.Errorf("get task: %w", err)
 		}
@@ -318,7 +340,12 @@ var deleteTodo = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		tasks, err := ctx.Delete(args[0])
+		var tasks []*domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			tasks, err = c.Delete(n)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("delete task: %w", err)
 		}
@@ -358,7 +385,15 @@ case, are htt's own lists: a task moved there goes as it is.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		tasks, to, err := ctx.MoveToTarget(args[0], args[1])
+		// The task is found (--expect) and the target named
+		// (MoveToTarget) in one transaction.
+		var tasks []*domain.Task
+		var to string
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			tasks, to, err = c.MoveToTarget(n, args[1])
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("move task: %w", err)
 		}
@@ -387,7 +422,13 @@ one of its own subtasks is refused.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		task, parent, err := ctx.Nest(args[0], args[1])
+		var task, parent *domain.Task
+		refs := []domain.TaskRef{taskRef(args[0]), parentRef(args[1])}
+		err = ctx.OnTasks(refs, func(c *domain.Context, n []string) error {
+			var err error
+			task, parent, err = c.Nest(n[0], n[1])
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("nest task %s under task %s: %w", args[0], args[1], err)
 		}
@@ -409,7 +450,12 @@ old parent keeps its id:.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		task, err := ctx.Unnest(args[0])
+		var task *domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			task, err = c.Unnest(n)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("unnest task %s: %w", args[0], err)
 		}
@@ -451,7 +497,12 @@ sorted by priority, so task numbers can change.
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		old, neu, err := ctx.IncreasePriority(args[0])
+		var old, neu *domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			old, neu, err = c.IncreasePriority(n)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("increase priority: %w", err)
 		}
@@ -479,7 +530,12 @@ change.
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		old, neu, err := ctx.DecreasePriority(args[0])
+		var old, neu *domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			old, neu, err = c.DecreasePriority(n)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("decrease priority: %w", err)
 		}
@@ -538,7 +594,12 @@ var priority = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		old, neu, err := ctx.SetPriority(args[0], args[1])
+		var old, neu *domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			old, neu, err = c.SetPriority(n, args[1])
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("set priority: %w", err)
 		}
@@ -562,7 +623,12 @@ var replace = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("parse replacement: %w", err)
 		}
-		old, err := ctx.Replace(args[0], neu)
+		var old *domain.Task
+		err = ctx.OnTask(taskRef(args[0]), func(c *domain.Context, n string) error {
+			var err error
+			old, err = c.Replace(n, neu)
+			return err
+		})
 		if err != nil {
 			return fmt.Errorf("replace task: %w", err)
 		}

@@ -487,7 +487,14 @@ waits for the user follows its task by the line it read
 task with that line; `ReplaceFound` (the CLI's `todo edit`) and
 `CompleteFound` (the answer to `todo do`'s question, in the CLI and the
 TUI, which also checks the open subtasks are the ones asked about)
-refuse with `ErrTaskChanged` or `ErrSubtasksChanged` otherwise. `Timelog.Append`
+refuse with `ErrTaskChanged` or `ErrSubtasksChanged` otherwise. A
+command given its task's line too (the CLI's `--expect` and
+`--expect-parent`) names the task with a `TaskRef`, its number and
+the line; `Context.OnTasks` resolves each (`Resolve`, by `FindTask`'s
+rule) inside the change's transaction, so in the file as it is then,
+and runs the change with the numbers found, or refuses with a
+`TaskLineError`, an `ErrTaskChanged` saying whether no task or several
+have the line. `ReplaceFound` and `CompleteFound` are two uses of it. `Timelog.Append`
 and `AppendAt` run the same way. The CLI, the REPL and the GUI call
 the operations as before and see only `ErrBusy`, `ErrKeepsChanging`,
 or the disk's own errors.
@@ -569,6 +576,16 @@ check too) or it fails naming `--leave-subtasks` and
 the REPL it takes the terminal from readline as the TUI does, and
 `readAnswer` reads one line a byte at a time, taking nothing after
 it; only `x` and `A`, exactly, answer.
+
+Every command that acts on a numbered task takes `--expect LINE`
+(`expect.go`; `nest`'s parent and `add --under`'s take
+`--expect-parent`): `taskRef` makes the task's `domain.TaskRef`, and
+the command makes its change through `Context.OnTask` (or `OnTasks`),
+so the task is found by its line in the change's transaction (`move`
+finds its task and names its target, `MoveToTarget`, in one). `edit`
+resolves it when it starts, and `workon`, which changes no task file,
+in the list it reads. The flags' values are shared, as only one
+command runs at a time, and `resetReplFlags` clears them.
 
 Commands that write a task the user typed (`todo add`, `add-to`,
 `replace`, `edit`, and `log add` for a time-log entry) warn about it

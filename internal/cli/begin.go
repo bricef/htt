@@ -25,7 +25,13 @@ Example, for a task you started at 9:30:
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		t, err := ctx.GetTaskByStrId(args[0])
+		// It changes no task, so it finds the task (--expect) in the list
+		// it read.
+		n, err := ctx.Resolve(taskRef(args[0]))
+		if err != nil {
+			return fmt.Errorf("find task: %w", err)
+		}
+		t, err := ctx.GetTaskByStrId(n)
 		if err != nil {
 			return fmt.Errorf("find task: %w", err)
 		}

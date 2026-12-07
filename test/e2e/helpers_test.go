@@ -142,7 +142,20 @@ func (e *env) run(args ...string) runResult {
 // stdin unconnected, as run does.
 func (e *env) runWithInput(input string, args ...string) runResult {
 	e.t.Helper()
-	args = append([]string{"--no-color"}, args...)
+	return e.runAs(input, append([]string{"--no-color"}, args...)...)
+}
+
+// runPiped runs htt as a script or an agent does: its output piped,
+// without --no-color.
+func (e *env) runPiped(args ...string) runResult {
+	e.t.Helper()
+	return e.runAs("", args...)
+}
+
+// runAs runs htt with args as they are, input piped to its stdin ("",
+// stdin unconnected).
+func (e *env) runAs(input string, args ...string) runResult {
+	e.t.Helper()
 	cmd := exec.Command(binaryPath, args...)
 	cmd.Env = append(append(e.homeEnv(), "PATH="+os.Getenv("PATH")), e.extraEnv...)
 	if input != "" {

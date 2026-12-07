@@ -153,7 +153,10 @@ lives in the TUI, not in the mechanism.
   refuses if it changed meanwhile. The TUI acts on the task it showed,
   by its text. (Decided 2026-11-23, after review: a waiting command
   read the number again when you answered, so a task added or removed
-  above meanwhile moved the change to another task.)
+  above meanwhile moved the change to another task.) A command given
+  the task's line as well (`--expect LINE`, from 2026-12-07) finds the
+  task by it, inside its transaction: task N if it still has that
+  line, or the one task that does; otherwise it changes nothing.
 - **Other tools can still collide** in the instant between htt's check
   and its rename; htt narrows that to almost nothing but can't close it
   without their cooperation.

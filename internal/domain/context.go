@@ -69,7 +69,7 @@ func (c *Context) GetTaskById(index int) (*Task, error) {
 func (c *Context) GetTaskByStrId(strid string) (*Task, error) {
 	id, err := strconv.Atoi(strid)
 	if err != nil {
-		return nil, fmt.Errorf("Supplied argument '"+strid+"' was not an integer: ", err)
+		return nil, fmt.Errorf("%q isn't a task number", strid)
 	}
 	return c.GetTaskById(id)
 }

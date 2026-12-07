@@ -2,8 +2,11 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/fatih/color"
 )
 
 // mustTask parses raw as a Task or fails the test. Helper for the many
@@ -179,5 +182,22 @@ func TestAnnotate_RejectsInvalidKey(t *testing.T) {
 	_, err := task.Annotate("@bad", "value")
 	if !errors.Is(err, ErrInvalidAnnotationKey) {
 		t.Errorf("Annotate(@bad,value) err = %v, want ErrInvalidAnnotationKey", err)
+	}
+}
+
+// A task's line is coloured as it is: a % in it is text, not a format
+// verb, with colours on or off.
+func TestColorString_PrintsAPercentAsWritten(t *testing.T) {
+	prev := color.NoColor
+	t.Cleanup(func() { color.NoColor = prev })
+	for _, noColor := range []bool{true, false} {
+		color.NoColor = noColor
+		task := mustTask(t, "(A) raise it by 50% of %s")
+		if got := task.ColorString(); !strings.Contains(got, "(A) raise it by 50% of %s") {
+			t.Errorf("colours off %v: ColorString() = %q, want the line as written", noColor, got)
+		}
+		if got := task.ColoredEntry(); !strings.Contains(got, "raise it by 50% of %s") {
+			t.Errorf("colours off %v: ColoredEntry() = %q, want the entry as written", noColor, got)
+		}
 	}
 }

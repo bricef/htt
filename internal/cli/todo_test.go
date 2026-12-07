@@ -31,6 +31,8 @@ func withMemoryRepo(t *testing.T) *storage.MemoryRepository {
 	SetRepository(repo)
 	addDue = ""
 	addToDue = ""
+	expectLine, expectParent = "", ""
+	todoContextName = ""
 	logAt = atFlag{}
 	showSortKey = ""
 	showFilters = nil
@@ -317,6 +319,13 @@ func TestMinusAsDown(t *testing.T) {
 		{[]string{"--no-color", "todo", "-", "3"}, []string{"--no-color", "todo", "down", "3"}},
 		{[]string{"todo", "--no-color", "-", "3"}, []string{"todo", "--no-color", "down", "3"}},
 		{[]string{"todo", "-", "--help"}, []string{"todo", "down", "--help"}},
+		// A flag's value is stepped over, as cobra does: --context work.
+		{[]string{"todo", "--context", "work", "-", "3"}, []string{"todo", "--context", "work", "down", "3"}},
+		{[]string{"--no-color", "t", "--context", "work", "--no-color", "-", "3"}, []string{"--no-color", "t", "--context", "work", "--no-color", "down", "3"}},
+		{[]string{"todo", "--context=work", "-", "3"}, []string{"todo", "--context=work", "down", "3"}},
+		{[]string{"todo", "--context", "-", "3"}, []string{"todo", "--context", "-", "3"}}, // - is its value
+		{[]string{"todo", "--unknown", "x", "-", "3"}, []string{"todo", "--unknown", "x", "down", "3"}},
+		{[]string{"todo", "-h", "-", "3"}, []string{"todo", "-h", "down", "3"}},
 		// A - after a command is that command's.
 		{[]string{"todo", "add", "-", "milk"}, []string{"todo", "add", "-", "milk"}},
 		{[]string{"todo", "down", "-"}, []string{"todo", "down", "-"}},

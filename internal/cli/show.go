@@ -52,9 +52,9 @@ Examples:
   htt todo show --filter overdue --sort due
   htt todo show --filter priority:A --filter due-soon`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().CurrentContext()
+		ctx, err := todoContext()
 		if err != nil {
-			return fmt.Errorf("load current context: %w", err)
+			return err
 		}
 		if showSortKey == "" && len(showFilters) == 0 {
 			printContext(ctx, showFlat)

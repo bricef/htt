@@ -1115,6 +1115,83 @@ Current Context: work
 (work): 1 tasks
 ```
 
+## Scripts and agents
+
+Two flags make the `todo` commands safe to drive from a script, or
+from an LLM agent such as Claude Code (`htt help agents` prints the
+guide for agents; see the README's
+[Using htt with an LLM agent](README.md#using-htt-with-an-llm-agent)).
+
+**`--context NAME`** runs a `todo` command, or `htt workon`, on that
+context without switching to it: your current context, which the TUI
+and every other command follow, stays where it is.
+
+```
+$ htt todo show --context work
+
+  0 (B) 2026-05-15 write the report +work
+  1 2026-05-15 buy milk
+  2 2026-05-15 call the bank
+  3 2026-05-15 renew the passport
+
+(work): 4 tasks
+$ htt todo add --context home pay the gas bill
+Added: 2026-05-15 pay the gas bill
+$ htt todo context
+todo
+```
+
+The name is read as `htt todo context` reads it (spaces around it and
+case don't count, and `done` and `archive` are the done list and the
+archive), but it has to be a context you have, or your current one: a
+typo is an error, never a new list.
+
+```
+$ htt todo show --context wrok
+❌ --context: no context named "wrok"; htt todo context wrok makes one
+```
+
+`htt todo status --context work` lists your contexts and your current
+one as ever, then `Showing Context: work` and work's tasks.
+`htt todo context`, `add-to`, `edit-done` and `edit-archive` don't
+take `--context`, and say why.
+
+**`--expect LINE`** makes a command that takes a task number act only
+on the task whose line is LINE: task N if it still is, or else the one
+task in the list with that line. Otherwise it changes nothing, and
+says why. Task numbers move after most changes (completing, deleting
+or moving a task closes its gap, and a priority change re-sorts the
+list), so a script that lists the tasks once and then makes several
+changes by their numbers would hit the wrong tasks. With `--expect`,
+every change planned from one listing finds its task:
+
+```
+$ htt todo do 1 --context work --expect "2026-05-15 buy milk"
+Completed: x 2026-05-15 2026-05-15 buy milk context:work
+$ htt todo priority 3 A --context work --expect "2026-05-15 renew the passport"
+Before: 2026-05-15 renew the passport
+After:  (A) 2026-05-15 renew the passport
+$ htt todo do 1 --context work --expect "2026-05-15 buy milk"
+❌ complete task: task 1 isn't "2026-05-15 buy milk", and no task in work has that line: it changed or went; nothing was changed
+```
+
+`renew the passport` was task 2 by then; `htt todo priority 3 A` alone
+would have found no task 3. LINE is the task's whole line, as the file
+has it and as `htt todo show --flat` prints it after the number, and
+must match exactly. `do`, `delete`, `priority`, `up`, `down`,
+`replace`, `move`, `nest`, `unnest`, `edit` and `htt workon` take it;
+`nest N M` takes `--expect-parent` for M, and `add --under N` for N.
+When two tasks have the line and neither is task N, htt can't tell
+which you mean, and changes nothing.
+
+A change rewrites the line of the task it changes: `priority`, `up`
+and `down` its priority, `nest` adds `p:` to the task and `id:` to the
+parent, `add --under` adds `id:` to the parent, and `unnest` drops
+`p:`. For a second change to the same task or parent, give the line
+htt printed after the first (`After:`, `Nested:`, `Under:`,
+`Unnested:`), or list again. In a script, put LINE in single quotes,
+so the shell leaves a `$` or a backtick in it alone.
+
 ## Where your data lives
 
 ```
@@ -1163,8 +1240,10 @@ so both are kept. A file that keeps changing under it is left alone:
 are with plain files: a task number is read when the command starts,
 so if another htt or your editor added or removed a task above it
 since you last looked, `htt todo do 3` acts on whatever is task 3
-then; and an editor saving at the very instant htt does can still
-overwrite htt's change, or htt the editor's. A command that waits for
+then, unless you give it the task's line with `--expect` (see
+[Scripts and agents](#scripts-and-agents)); and an editor saving at
+the very instant htt does can still overwrite htt's change, or htt
+the editor's. A command that waits for
 you, `htt todo edit` while your editor is open or the question `htt
 todo do` asks about open subtasks, follows its task by its text from
 then on: if the task changed or went meanwhile, nothing is saved, and

@@ -3,7 +3,9 @@ package cli
 import (
 	"fmt"
 
+	"github.com/bricef/htt/internal/vars"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 // RootCmd is the top level command for ht
@@ -27,6 +29,11 @@ var RootCmd = &cobra.Command{
 
 func init() {
 	RootCmd.Version = version()
+	// htt's one global flag, here with every other flag, so RootCmd
+	// knows them all: minusAsDown steps over flags by them, and the
+	// agent guide's test checks its command lines against them.
+	RootCmd.PersistentFlags().Bool(vars.NoColorFlag, false, "Disable color output for coloured commands")
+	_ = viper.BindPFlag(vars.NoColorFlag, RootCmd.PersistentFlags().Lookup(vars.NoColorFlag))
 }
 
 // Execute runs the command args names, the words after htt: main runs

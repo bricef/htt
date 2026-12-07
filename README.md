@@ -31,6 +31,11 @@ also edit by hand.
   (`Tab`, `Shift-Tab`), task lines coloured by priority, tag and
   date, nine colour themes (see
   [TUI themes](#tui-themes)) and per-colour config.
+- **Scripts and LLM agents**: `--context NAME` acts on a list without
+  switching to it, `--expect LINE` makes each change find the task it
+  meant or change nothing, and `htt help agents` is the guide an agent
+  such as Claude Code follows (see
+  [Using htt with an LLM agent](#using-htt-with-an-llm-agent)).
 
 ![htt gui's week view: each day's time log as a timeline coloured by category, then the week's totals with breaks](docs/screenshot/gui-week.png)
 
@@ -194,6 +199,9 @@ Flags:
   -h, --help       help for htt
       --no-color   Disable color output for coloured commands
 
+Additional help topics:
+  htt agents      How LLM agents and scripts should read and change your tasks
+
 Use "htt [command] --help" for more information about a command.
 ```
 
@@ -236,6 +244,30 @@ tui:
 set them by role under `tui.colors`;
 [GETTING-STARTED](GETTING-STARTED.md#colours-and-themes) lists the
 roles.
+
+## Using htt with an LLM agent
+
+An LLM agent, such as Claude Code, can review your tasks with you and
+make the changes you approve by running htt's commands.
+`htt help agents` prints the guide it should follow
+([`docs/agents.md`](docs/agents.md)): read the files freely, propose
+changes and wait for your approval, and make them only through htt,
+each command with `--context NAME`, so your current context never
+moves, and `--expect LINE`, so each change finds the task it meant
+however the changes before it moved the numbers, or changes nothing.
+Scripts can use the same flags (see
+[Scripts and agents](GETTING-STARTED.md#scripts-and-agents)).
+
+For Claude Code, install the skill in [`skills/htt`](skills/htt),
+which tells Claude to read that guide, from the htt you have, whenever
+you ask about your tasks. From a clone of this repository:
+
+```shell
+mkdir -p ~/.claude/skills
+cp -r skills/htt ~/.claude/skills/htt
+```
+
+Then ask Claude to review your todos.
 
 ## Online activity
 

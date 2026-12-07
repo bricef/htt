@@ -102,12 +102,15 @@ runs when a release is published. It builds, for Linux, macOS and
 Windows on amd64 and arm64:
 
 - `htt_vX.Y.Z_<os>_<arch>.tar.gz` for Linux and macOS, holding `htt`,
-  `README.md` and `LICENSE` (releases before the MIT licence was
-  added, v0.3.0 and earlier, have no `LICENSE`);
+  `README.md`, `LICENSE` and the Claude Code skill
+  `skills/htt/SKILL.md` (releases before the MIT licence was added,
+  v0.3.0 and earlier, have no `LICENSE`, and releases before v1.3.0 no
+  skill); dist.sh checks each archive holds them as the tag has them;
 - `htt_vX.Y.Z_windows_<arch>.zip` for Windows, holding `htt.exe`,
-  `README.md` and `LICENSE`, a zip as Go's own Windows downloads are.
-  Releases up to v0.4.0 have none: they don't build for Windows
-  (goterm v1.0.3 used `unix.EOPNOTSUPP` on every platform);
+  `README.md`, `LICENSE` and `skills/htt/SKILL.md`, a zip as Go's own
+  Windows downloads are. Releases up to v0.4.0 have none: they don't
+  build for Windows (goterm v1.0.3 used `unix.EOPNOTSUPP` on every
+  platform);
 - in every archive, `third-party/`: the licences of the third-party
   code in `htt`, as those licences ask:
   - in `third-party/go/`, whatever the version, those of Go and of the

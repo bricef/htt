@@ -260,12 +260,16 @@ Scripts can use the same flags (see
 
 For Claude Code, install the skill in [`skills/htt`](skills/htt),
 which tells Claude to read that guide, from the htt you have, whenever
-you ask about your tasks. From a clone of this repository:
+you ask about your tasks. Every release archive from v1.3.0 on holds
+it, at `skills/htt`, as does a clone of this repository. From the
+folder you unpacked the archive into, or the clone:
 
 ```shell
 mkdir -p ~/.claude/skills
 cp -r skills/htt ~/.claude/skills/htt
 ```
+
+(On Windows, copy `skills\htt` to `%USERPROFILE%\.claude\skills\htt`.)
 
 Then ask Claude to review your todos.
 

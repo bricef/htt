@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build htt's release archives: a binary for each platform, packed with
-# README.md (and LICENSE, if the tagged commit has one) and, under
+# README.md (and LICENSE and the Claude Code skill skills/htt/SKILL.md,
+# if the tagged commit has them) and, under
 # third-party/, the licences of the third-party code and fonts the GUI
 # embeds and of Go and the Go modules linked into that binary, plus a
 # SHA256SUMS file. The release-binaries workflow runs this for every
@@ -261,6 +262,10 @@ if [[ -f $src/LICENSE ]]; then
 else
 	echo "note: $version has no LICENSE file, so the archives hold the binary and README.md"
 fi
+# The Claude Code skill (from v1.3.0): an agent's pointer to `htt help
+# agents`, installed by copying skills/htt to ~/.claude/skills/htt.
+skill=skills/htt/SKILL.md
+[[ ! -f $src/$skill ]] || docs+=("$skill")
 # The GUI embeds third-party code and fonts (ECharts, IBM Plex) from
 # internal/gui/web/vendor. Their licences ask for a copy to go with every
 # copy of the software, so each archive carries every licence, notice and
@@ -320,6 +325,7 @@ for platform in $platforms; do
 	fi
 
 	for doc in "${docs[@]}"; do
+		mkdir -p "$stage/$(dirname "$doc")"
 		cp "$src/$doc" "$stage/$doc"
 		chmod 0644 "$stage/$doc"
 	done
@@ -339,6 +345,9 @@ for platform in $platforms; do
 	fi
 	mkdir "$work/check-$os-$arch"
 	check_go_licences "$out/$name" "$work/check-$os-$arch"
+	for doc in "${docs[@]}"; do # unpacked by check_go_licences
+		cmp -s "$src/$doc" "$work/check-$os-$arch/$doc" || fail "$name doesn't hold $doc as the tag has it"
+	done
 	archives+=("$name")
 	echo "  $name, with the licences of Go and the $linked modules $exe links"
 done

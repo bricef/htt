@@ -407,12 +407,15 @@ func (t *Task) ColorFn() lineColorFn {
 	}
 }
 
+// ColoredEntry is the task's entry in its priority's colour. The colour
+// functions format, so the entry is their argument, never their format:
+// a % in a task is text.
 func (t *Task) ColoredEntry() string {
-	return t.ColorFn()(t.entry)
+	return t.ColorFn()("%s", t.entry)
 }
 
+// ColorString is the task's line in its priority's colour, the line as
+// it is (see ColoredEntry).
 func (t *Task) ColorString() string {
-	b := bytes.NewBuffer([]byte{})
-	b.WriteString(t.ColorFn()(t.Raw))
-	return b.String()
+	return t.ColorFn()("%s", t.Raw)
 }

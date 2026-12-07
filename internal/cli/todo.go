@@ -57,27 +57,44 @@ or among them by priority, so the numbers below it shift by one.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		return addTask(ctx, args, addDue, addUnder, "")
+		return addTask(ctx, args, addDue, addUnder)
 	},
 }
 
 // addTask adds the task typed as args to ctx, with its --due, and
-// under the task --under names when it names one, and says so. to is
-// what follows "Added: <task>" (" to <context>" for add-to).
-func addTask(ctx *domain.Context, args []string, due, under, to string) error {
-	task, err := domain.NewTask(strings.Join(args, " "))
+// under the task --under names when it names one, and says so.
+func addTask(ctx *domain.Context, args []string, due, under string) error {
+	task, err := typedTask(args, due)
 	if err != nil {
-		return fmt.Errorf("parse task: %w", err)
-	}
-	if err := applyDueFlag(task, due); err != nil {
 		return err
 	}
+	if err := addInto(ctx, task, under, ""); err != nil {
+		return err
+	}
+	sayAdded(ctx, task, under, "")
+	return nil
+}
+
+// typedTask is the task typed as args, with its --due.
+func typedTask(args []string, due string) (*domain.Task, error) {
+	task, err := domain.NewTask(strings.Join(args, " "))
+	if err != nil {
+		return nil, fmt.Errorf("parse task: %w", err)
+	}
+	if err := applyDueFlag(task, due); err != nil {
+		return nil, err
+	}
+	return task, nil
+}
+
+// addInto adds task to ctx, under the task --under names when it names
+// one. to is what follows "add task" in its errors (" to <context>"
+// for add-to).
+func addInto(ctx *domain.Context, task *domain.Task, under, to string) error {
 	if under == "" {
 		if err := ctx.AddTask(task); err != nil {
 			return fmt.Errorf("add task%s: %w", to, err)
 		}
-		fmt.Printf("Added: %v%s\n", task.ConsoleString(), to)
-		warnTypedTask(ctx, task)
 		return nil
 	}
 	if _, err := ctx.GetTaskByStrId(under); err != nil {
@@ -86,18 +103,23 @@ func addTask(ctx *domain.Context, args []string, due, under, to string) error {
 	if err := ctx.AddSubtask(under, task); err != nil {
 		return fmt.Errorf("add subtask of task %s%s: %w", under, to, err)
 	}
+	return nil
+}
+
+// sayAdded says task was added to ctx: "Added: <task>", then to (" to
+// <context>" for add-to), and with --under, the task it went under.
+func sayAdded(ctx *domain.Context, task *domain.Task, under, to string) {
 	fmt.Printf("Added: %v%s\n", task.ConsoleString(), to)
 	// The parent as written: the task the subtask's p: names in ctx, as
 	// the add saved it. Task N when the command loaded the list may be
 	// another: the number is read when the add runs, on the file as it
 	// is then.
-	if i := slices.Index(ctx.Tasks, task); i >= 0 {
+	if i := slices.Index(ctx.Tasks, task); under != "" && i >= 0 {
 		if parent := domain.NewTree(ctx.Tasks, nil).Nodes[i].Parent; parent != nil {
 			fmt.Printf("Under: %v\n", parent.Task.ConsoleString())
 		}
 	}
 	warnTypedTask(ctx, task)
-	return nil
 }
 
 var addToDue, addToUnder string
@@ -128,14 +150,36 @@ var addTo = &cobra.Command{
 	Use:   "add-to <context> <entry...>",
 	Short: "Add an item to a specific tasklist",
 	Long: `Add an item to a specific tasklist, as add does to the current one.
---under N names a task of that list.`,
+--under N names a task of that list.
+
+The list is named as ` + "`htt todo context`" + ` names it: a context there in
+another case, or with spaces around the name, is that context (Work is
+work); a new name makes the context, stored as a file name (garden plot
+is garden_plot); a name with no letter or digit is refused. done and
+archive, in any case, are htt's own lists.`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, err := repo().Context(args[0])
-		if err != nil {
-			return fmt.Errorf("load context %s: %w", args[0], err)
+		// The context is named in the transaction the task is added in
+		// (domain.TransactTarget), so a context another htt made
+		// meanwhile, in another case, is the one the task goes to. The
+		// add may run more than once: each run makes the task afresh (a
+		// run before may have given the last one a p:).
+		var task *domain.Task
+		var failed error // the add's own error, said as it is
+		ctx, err := domain.TransactTarget(repo(), args[0], func(c *domain.Context) error {
+			if task, failed = typedTask(args[1:], addToDue); failed == nil {
+				failed = addInto(c, task, addToUnder, " to "+c.ConsoleString())
+			}
+			return failed
+		})
+		switch {
+		case err != nil && failed == nil: // the name refused, another htt busy, …
+			return fmt.Errorf("add task to %s: %w", args[0], err)
+		case err != nil:
+			return err
 		}
-		return addTask(ctx, args[1:], addToDue, addToUnder, " to "+ctx.ConsoleString())
+		sayAdded(ctx, task, addToUnder, " to "+ctx.ConsoleString())
+		return nil
 	},
 }
 
@@ -299,7 +343,14 @@ so it can't be moved.
 A done task moved from the done file back to the context it was
 completed in links up again: it keeps its p: when its parent is there,
 and its id: when the p: tags there naming that id can name no other
-task, so its subtasks are under it again.`,
+task, so its subtasks are under it again.
+
+The context is named as ` + "`htt todo context`" + ` names it: a context there in
+another case, or with spaces around the name, is that context (Work is
+work); a new name makes the context, stored as a file name (garden plot
+is garden_plot); a name with no letter or digit is refused, and so is
+the task's own context, however it's spelled. done and archive, in any
+case, are htt's own lists: a task moved there goes as it is.`,
 	Aliases: []string{"mv"},
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -307,12 +358,12 @@ task, so its subtasks are under it again.`,
 		if err != nil {
 			return fmt.Errorf("load current context: %w", err)
 		}
-		tasks, err := ctx.Move(args[0], args[1])
+		tasks, to, err := ctx.MoveToTarget(args[0], args[1])
 		if err != nil {
 			return fmt.Errorf("move task: %w", err)
 		}
 		fromCtx := &domain.Context{Name: ctx.Name}
-		toCtx := &domain.Context{Name: args[1]}
+		toCtx := &domain.Context{Name: to}
 		for _, task := range tasks {
 			fmt.Printf("Moved %v from %v to %v.\n", task.ConsoleString(), fromCtx.ConsoleString(), toCtx.ConsoleString())
 		}

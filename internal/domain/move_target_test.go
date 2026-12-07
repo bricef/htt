@@ -232,3 +232,46 @@ func TestMoveToTarget_AContextTheListingMissedKeepsItsTasks(t *testing.T) {
 	wantLines(t, "work", rawsOf(t, repo, "work"), "in work", "Plan")
 	wantLines(t, "todo", rawsOf(t, repo, "todo"), "Other")
 }
+
+// TransactTarget (`htt todo add-to`) runs its body on the context named
+// by the rule in the transaction: another htt making it meanwhile, in
+// another case, the run again finds it, and the body's task goes there.
+// Afterwards the context is the repository's: a change to it is a
+// transaction of its own.
+func TestTransactTarget_ActsOnTheContextThereWhenItRuns(t *testing.T) {
+	repo := newRepo(t)
+	seed(t, repo, "work", "in work")
+	runs := underneathOnce(t, repo, func() { seed(t, repo, "garden", "2026-01-01 plant") })
+
+	ctx, err := domain.TransactTarget(repo, "Garden", func(c *domain.Context) error {
+		return c.AddTask(mustTask(t, "2026-01-02 dig"))
+	})
+	if err != nil || ctx.Name != "garden" {
+		t.Fatalf("TransactTarget = %v, %v; want garden", ctx, err)
+	}
+	if *runs != 2 {
+		t.Errorf("ran %d times, want 2", *runs)
+	}
+	wantLines(t, "garden", rawsOf(t, repo, "garden"), "2026-01-01 plant", "2026-01-02 dig")
+	if got := contextNames(t, repo); !slices.Equal(got, []string{"garden", "work"}) {
+		t.Errorf("contexts = %q", got)
+	}
+
+	if err := ctx.AddTask(mustTask(t, "2026-01-03 rake")); err != nil {
+		t.Fatalf("a change after the transaction: %v", err)
+	}
+	wantLines(t, "garden", rawsOf(t, repo, "garden"), "2026-01-01 plant", "2026-01-02 dig", "2026-01-03 rake")
+}
+
+func TestTransactTarget_ARefusedNameRunsNothing(t *testing.T) {
+	repo := newRepo(t)
+	seed(t, repo, "work", "in work")
+	ran := false
+	_, err := domain.TransactTarget(repo, "!!!", func(*domain.Context) error { ran = true; return nil })
+	if !errors.Is(err, domain.ErrInvalidContextName) || ran {
+		t.Errorf("TransactTarget(!!!) = %v, body run %v; want ErrInvalidContextName, not run", err, ran)
+	}
+	if got := contextNames(t, repo); !slices.Equal(got, []string{"work"}) {
+		t.Errorf("contexts = %q", got)
+	}
+}

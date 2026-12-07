@@ -121,6 +121,38 @@ func ContextTarget(names []string, typed string) (name string, exists bool, err 
 	return name, false, nil
 }
 
+// TransactTarget runs body as one transaction of r
+// (Repository.Transact) on the context ContextTarget names for typed
+// among the contexts the transaction lists, loaded in it (`htt todo
+// add-to`): a context another htt made meanwhile, in another case, is
+// the one body gets. Since body may run more than once, it decides from
+// the context alone; the persistent methods it calls on it are part of
+// the transaction. A name ContextTarget refuses changes nothing, body
+// not run. Afterwards the context, returned, is r's, holding what body
+// left it, as a context r loaded would.
+func TransactTarget(r Repository, typed string, body func(c *Context) error) (*Context, error) {
+	var ctx *Context
+	err := r.Transact(func(tx Repository) error {
+		names, err := tx.ContextNames()
+		if err != nil {
+			return err
+		}
+		name, _, err := ContextTarget(names, typed)
+		if err != nil {
+			return err
+		}
+		if ctx, err = tx.Context(name); err != nil {
+			return err
+		}
+		return body(ctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	ctx.repo = r
+	return ctx, nil
+}
+
 // sameContextName finds name among names: itself, or else the first
 // that differs from it only in case.
 func sameContextName(names []string, name string) (string, bool) {

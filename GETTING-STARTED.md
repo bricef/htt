@@ -213,6 +213,14 @@ done list, as it always has, but no context is made under those names
 in any other case. The TUI's `c` follows the same rules (see "New
 contexts" under [Optional: interactive mode](#optional-interactive-mode)).
 
+`htt todo add-to` and `htt todo move` name the context they write to
+by the same rules, a new name making it: `htt todo move 1 Work` moves
+the task into `work`, `htt todo add-to "garden plot" dig` adds to
+`garden_plot`, and a name with no letter or digit is refused, as is
+moving a task to the context it's in, however that's spelled. `done`
+and `archive`, in any case, are htt's own lists: a task moved there
+goes as it is.
+
 ## Finding and changing tasks
 
 `htt todo search` (aliases `query`, `q`) shows the tasks matching a

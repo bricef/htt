@@ -88,6 +88,11 @@ Each confirmed against `main` on 2026-11-23.
       around it; a name with no letter or digit is refused; `done` and
       `archive` can still be switched to, but no context is made under
       those names
+- [x] `htt todo move` and `add-to` name their context as the TUI's `m`
+      does (2026-12-07): `Work` is `work`, a new name is stored as
+      `htt todo context` stores it, a name with no letter or digit is
+      refused, and `move` refuses the task's own context however it's
+      spelled
 - [x] Subtasks (2026-11-23): tasks within tasks, recorded with
       topydo's `id:` and `p:` tags; `todo add --under`, `nest`,
       `unnest`; subtrees kept below their parents in the file,

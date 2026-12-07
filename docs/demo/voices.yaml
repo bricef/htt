@@ -1,0 +1,5 @@
+# The script names its voice; this pins it on each engine: Kokoro for
+# free drafts, ElevenLabs for the published cut (as narrate's own intro).
+Narrator:
+  kokoro: af_heart
+  elevenlabs: Lily

@@ -1,0 +1,19 @@
+/* Slides in htt's own colours (the TUI's default theme), set in the IBM
+   Plex fonts htt gui ships. */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400;
+  src: url("../../internal/gui/web/vendor/plex/IBMPlexSans-Regular-Latin1.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600;
+  src: url("../../internal/gui/web/vendor/plex/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500;
+  src: url("../../internal/gui/web/vendor/plex/IBMPlexMono-Medium-Latin1.woff2") format("woff2"); }
+
+body { background: #192b31; color: #cfe0c3; font-family: "IBM Plex Sans", sans-serif; }
+.backdrop { backdrop-filter: brightness(.28) blur(5px); }
+body.over .slide { text-shadow: none; }
+
+.md h1 { font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 3.6em;
+  color: #70a9a1; margin: 0 0 .15em; letter-spacing: -.02em; }
+.md p { font-size: 1.05em; margin: .5em 0; }
+.md strong { font-weight: 600; color: #cfe0c3; }
+.md code { font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: .9em;
+  color: #e5c07b; background: rgba(15, 29, 33, .7); padding: .25em .6em; border-radius: .3em; }

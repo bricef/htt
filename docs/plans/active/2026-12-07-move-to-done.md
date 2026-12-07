@@ -1,0 +1,127 @@
+# Moving a task into done completes it
+
+**Date:** 2026-12-07
+**Status:** In progress
+
+## Motivation
+
+`htt todo move N done`, the TUI's `m` with `done`, and `htt todo
+add-to done TEXT` put an *open* task into `done.txt`: its line as it
+is, appended (`Context.Move`'s branch for the done file and the
+archive). The done tab then lists an open task, and `htt report`
+counts it as added, its context unknown, not as completed. The TUI-move
+plan left this for Brice (`docs/plans/complete/2026-12-07-tui-move.md`,
+"Left for Brice"), who decided: "moving to done should have the same
+semantics as 'x'".
+
+## Decisions captured
+
+From Brice's brief (2026-12-07), and the choices it left open:
+
+1. **`htt todo move N done` is `htt todo do N`.** `done` in any case,
+   spaces around it aside, as `domain.ContextTarget` reads it (one rule,
+   `domain.MovesToDone`, for the CLI and the TUI). The command runs
+   `do`'s own code, factored out of `do` into a function both call, so
+   the files, the output (`Completed: …`), the question about open
+   subtasks on a terminal, its refusal without one, `--expect` and
+   `--context` are `do`'s. No second completion is written.
+
+2. **`move` takes `--leave-subtasks` and `--with-subtasks`**, `do`'s
+   answers, bound to the same variables (one command runs at a time;
+   the REPL already resets them). With a target other than done they're
+   an error, naming what they're for, before anything is read.
+
+3. **From the done file itself** (`--context done`, or done current),
+   `move N done` is refused as before: `cannot move task to its current
+   context "done"`, the move's refusal of its own context, rather than
+   `do`'s `cannot complete a task already in "done"`. Both change
+   nothing; the move's names what was asked. The TUI refuses `done` on
+   the done tab the same way, as it does now.
+
+4. **The TUI's `m` with done runs `x`'s action** on the task the input
+   was opened for, found by its line as `m` finds it (`onShown`): the
+   input closes, and what follows is `x`'s, its question about open
+   subtasks (answered by the next key: `x`, `A`, anything else
+   cancels), its status lines and its selection. `Do` is split into the
+   key's checks and a function both keys call.
+
+   The line below the input says what Enter will do: `completes the
+   task, as x does` for a name meaning done (`Done` said `will be done`).
+
+5. **`htt todo add-to done TEXT` adds the task completed**, as if added
+   to the current context and completed at once: `x`, completed today,
+   created today (unless the text gives a date), annotated
+   `context:NAME` with the current context. The current context's file
+   isn't touched. The output is `do`'s: `Completed: x 2026-12-07
+   2026-12-07 call the bank context:todo`. `--due` works as before;
+   `--under` is refused as before (the done file holds no subtasks).
+   When the current context is done itself, there's no context the
+   task was done in, and completing a task in done is refused, so it's
+   refused: the task isn't added.
+
+   The marking is the domain's: `Context.AddCompleted`, beside
+   `Complete`, shares `markCompleted` and the append to done with it.
+
+6. **A line already completed** (`x …`, in a context's file by hand,
+   or in the archive) moved into done does what `do` does with it:
+   `do` marks it again, so its completion date becomes today, its
+   created date stays, and its `context:` becomes the context it's
+   moved from (`x 2026-01-02 2026-01-01 a context:work` moved from
+   `todo` is `x 2026-12-07 2026-01-01 a context:todo`). Moving a done
+   task deleted to the archive back to done (`--context archive`) thus
+   gets today's date and `context:archive`; it used to keep its line.
+   Kept consistent with `do`, and reported to Brice.
+
+7. **Unchanged:** moving into the archive (the lines go as they are);
+   moving out of done back to a context (linking up again); the
+   domain's `Move` (its branch for the done file stays, for the
+   archive and for callers that mean it; the CLI and the TUI no longer
+   reach it with done).
+
+## Shape
+
+- `internal/domain/new_context.go`: `MovesToDone(typed) bool`.
+- `internal/domain/context_ops.go`: `Context.AddCompleted`.
+- `internal/cli/complete.go`: `do`'s body as `subtaskFlags` (the
+  flags' exclusion) and `completeTask(ctx, n)`, which `do` and `move`
+  call.
+- `internal/cli/todo.go`: `move` routes done to `completeTask`, and
+  takes the two flags; `add-to` routes done to `AddCompleted`.
+- `internal/tui/actions.go`, `move.go`: `completeShown(m, index, raw)`,
+  which `x` and `m` with done call; the preview line.
+- Help: `move`'s, `add-to`'s, the flags'. Docs: GETTING-STARTED (move,
+  add-to, the TUI's `m`), `docs/agents.md`, TODO.md.
+
+## Tests
+
+Tests first, seen failing.
+
+- **The equivalence, `test/e2e`:** two data directories seeded alike;
+  one runs `htt todo do N …`, the other `htt todo move N done …`; the
+  directories must then be the same (the names in them, listed, and
+  every file's contents, `.bak` files and the lock included), and so
+  must the output and the exit code. Over: a plain task; a task whose
+  subtasks are done; open subtasks with `--leave-subtasks`, with
+  `--with-subtasks`, and with neither and no terminal (both refuse); a
+  subtask; `--expect` after the numbers shifted; `--context`; `Done`,
+  ` DONE `. In a pseudo-terminal, the question asked and answered the
+  same way.
+- **The equivalence, `internal/tui`, on files:** two models seeded
+  alike; `x` on one, `m`, `done`, Enter on the other; the directories,
+  the status line, the question and the list must match; then both
+  answers to the question, and Esc, on both.
+- `add-to done`'s line and output; `--under` and a current context of
+  done refused.
+- Unchanged: `move N archive`; done back to a context; the flags
+  refused with another target; `done` refused from done.
+- The elsewhere tables run `m` with done, as they run `x`.
+- **Mutations**, each made by hand: the move into done appending as
+  before; the subtask flags ignored; the `context:` annotation
+  missing; the TUI's `m` not asking about open subtasks.
+
+## Out of scope
+
+- `htt todo add --context done TEXT`, and `add` while the current
+  context is done, still add an open task to done (the TUI refuses a
+  new task in the done tab). Reported to Brice.
+- Changing what `do` does with a line already completed.

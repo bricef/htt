@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -274,12 +275,12 @@ func (c *Context) Move(strID, toName string) ([]*Task, error) {
 		}
 		if ContextFileName(toName) == ContextFileName(c.Name) {
 			if toName != c.Name {
-				return fmt.Errorf("cannot move task to its current context %q: %q names its file", c.Name, toName)
+				return fmt.Errorf("%w %q: %q names its file", ErrMoveToCurrent, c.Name, toName)
 			}
-			return fmt.Errorf("cannot move task to its current context %q", c.Name)
+			return fmt.Errorf("%w %q", ErrMoveToCurrent, c.Name)
 		}
 		if same, ok := c.repo.(SameFiler); ok && same.SameFile(c.Name, toName) {
-			return fmt.Errorf("cannot move task to its current context %q: %q is kept in the same file", c.Name, toName)
+			return fmt.Errorf("%w %q: %q is kept in the same file", ErrMoveToCurrent, c.Name, toName)
 		}
 		if !(&Context{Name: toName}).IsTree() {
 			// Into the done file or the archive: the lines go as they
@@ -316,6 +317,39 @@ func (c *Context) Move(strID, toName string) ([]*Task, error) {
 		return nil, err
 	}
 	return tasks, nil
+}
+
+// ErrMoveToCurrent is a move to the context the task is in: by its
+// name, another spelling of it (ContextFileName), or a context kept in
+// the same file (SameFiler).
+var ErrMoveToCurrent = errors.New("cannot move task to its current context")
+
+// MoveToTarget moves the indexed task, with every task below it, as
+// Move does, to the context a user typed as typed: the one ContextTarget
+// names for it among the contexts the transaction lists, so a context
+// another htt made meanwhile, in another case, is the one the task goes
+// to. A new name makes the context. It returns the tasks moved, as Move
+// does, and the context's name, as stored. The context the task is in,
+// in any spelling, is refused (ErrMoveToCurrent: any spelling of it
+// names it), as is a name ContextTarget refuses; nothing changes.
+func (c *Context) MoveToTarget(strID, typed string) ([]*Task, string, error) {
+	var tasks []*Task
+	var to string
+	err := c.transact(func() error {
+		names, err := c.repo.ContextNames()
+		if err != nil {
+			return err
+		}
+		if to, _, err = ContextTarget(names, typed); err != nil {
+			return err
+		}
+		tasks, err = c.Move(strID, to)
+		return err
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return tasks, to, nil
 }
 
 // Complete marks the indexed task complete (annotating it with the

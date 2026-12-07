@@ -25,6 +25,7 @@ const (
 	inputEdit              // the task at model.editIndex
 	inputSubtask           // a new subtask of the task at model.editIndex
 	inputContext           // a new context's name (newcontext.go)
+	inputMove              // the context to move the task at model.editIndex to (move.go)
 )
 
 // draft is the task input read as the line it would save.
@@ -218,8 +219,9 @@ func (inputKeys) ShortHelp() []key.Binding {
 
 func (k inputKeys) FullHelp() [][]key.Binding { return [][]key.Binding{k.ShortHelp()} }
 
-// openInput opens the task input: empty for a new task or a new
-// context's name, or holding the task being edited.
+// openInput opens the task input: empty for a new task, a new
+// context's name or the context to move a task to, or holding the task
+// being edited.
 func (m *model) openInput(mode inputMode, value string, editIndex int) {
 	m.input = mode
 	m.editIndex, m.editGone = editIndex, false
@@ -228,6 +230,7 @@ func (m *model) openInput(mode inputMode, value string, editIndex int) {
 		m.editRaw = m.context.Tasks[editIndex].Raw
 	}
 	m.setPrompt()
+	m.names = nil
 	switch mode {
 	case inputEdit:
 		m.textInput.Placeholder = ""
@@ -235,6 +238,14 @@ func (m *model) openInput(mode inputMode, value string, editIndex int) {
 	case inputContext:
 		m.textInput.Placeholder = "the new list's name"
 		m.tags = nil // a name has no tags to complete
+	case inputMove:
+		m.textInput.Placeholder = "a context's name, or a new one's"
+		m.tags = nil
+		names, err := m.repo.ContextNames()
+		if err != nil {
+			m.logger.Error("list the contexts to move to", "err", err)
+		}
+		m.names = names
 	default:
 		m.textInput.Placeholder = "(A) do a thing for +project @place due:friday"
 		m.tags = knownTags(m.repo)
@@ -256,27 +267,33 @@ func (m *model) setPrompt() {
 		m.textInput.Prompt = fmt.Sprintf("New subtask of %d > ", m.editIndex)
 	case inputContext:
 		m.textInput.Prompt = "New context > "
+	case inputMove:
+		m.textInput.Prompt = "Move to > "
 	}
 }
 
 // followInput keeps the task input, open for a task (an edit, a new
-// subtask), on that task when the list is reloaded (reloadShown): it
-// finds it by its text among tasks, the list as reloaded (shownAt), so
-// the prompt, the preview and the check before saving are about it,
-// under its number now. When it isn't there, changed or removed
-// elsewhere, the status line says so, and the input stays open with
-// what was typed (the next keys still go to it), its preview saying it
-// can't be saved; Enter then saves nothing and closes it, as for the
-// other actions (onShown). A later reload that finds it again lets it
-// be saved.
+// subtask, a move), on that task when the list is reloaded
+// (reloadShown): it finds it by its text among tasks, the list as
+// reloaded (shownAt), so the prompt, the preview and the check before
+// saving are about it, under its number now. When it isn't there,
+// changed or removed elsewhere, the status line says so, and the input
+// stays open with what was typed (the next keys still go to it), its
+// preview saying it can't be saved (or moved); Enter then saves nothing
+// and closes it, as for the other actions (onShown). A later reload
+// that finds it again lets it be saved.
 func (m *model) followInput(tasks []*domain.Task) {
-	if m.input != inputEdit && m.input != inputSubtask {
+	if m.input != inputEdit && m.input != inputSubtask && m.input != inputMove {
 		return
 	}
 	at := shownAt(tasks, m.editIndex, m.editRaw)
 	if at < 0 {
 		if !m.editGone {
-			m.status = changedElsewhere(m.editIndex, "what you type can't be saved (esc cancels)")
+			nothing := "what you type can't be saved (esc cancels)"
+			if m.input == inputMove {
+				nothing = "it can't be moved (esc cancels)"
+			}
+			m.status = changedElsewhere(m.editIndex, nothing)
 		}
 		m.editGone = true
 		return
@@ -294,19 +311,24 @@ func (m *model) closeInput() {
 }
 
 // refreshSuggestions offers tag completions while the cursor is at the
-// end of a tag being typed.
+// end of a tag being typed, and for a move, the contexts to move to
+// (moveTargets) while it's at the end of the name.
 func (m *model) refreshSuggestions() {
 	value := m.textInput.Value()
-	if m.textInput.Position() != len([]rune(value)) {
+	switch {
+	case m.textInput.Position() != len([]rune(value)):
 		m.textInput.SetSuggestions(nil)
-		return
+	case m.input == inputMove:
+		m.textInput.SetSuggestions(moveTargets(m.names, m.context.Name))
+	default:
+		m.textInput.SetSuggestions(tagSuggestions(value, m.tags))
 	}
-	m.textInput.SetSuggestions(tagSuggestions(value, m.tags))
 }
 
 // inputView is the open task input: the text box, the line it saves
 // as, and anything that stops or questions the save; for a context's
-// name, the name it's stored by (contextPreview).
+// name, the name it's stored by (contextPreview); for a move, what
+// Enter does (movePreview).
 func (m model) inputView() string {
 	if m.input == inputClosed {
 		return ""
@@ -318,9 +340,22 @@ func (m model) inputView() string {
 	if m.width > 0 {
 		lines[0] = ansi.Truncate(lines[0], m.width, "")
 	}
-	if m.input == inputContext {
+	switch m.input {
+	case inputContext:
 		if preview := m.contextPreview(); preview != "" {
 			lines = append(lines, preview)
+		}
+		return strings.Join(lines, "\n")
+	case inputMove:
+		if preview := m.movePreview(); preview != "" {
+			lines = append(lines, preview)
+		}
+		if m.editGone {
+			gone := m.styles.status.Render(fmt.Sprintf("can't move: task %d was changed or removed elsewhere", m.editIndex))
+			if m.width > 0 {
+				gone = ansi.Truncate(gone, m.width, "…")
+			}
+			lines = append(lines, gone)
 		}
 		return strings.Join(lines, "\n")
 	}

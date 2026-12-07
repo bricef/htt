@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// --context NAME (docs/plans/active/2026-12-07-agent-friendly-cli.md):
+// --context NAME (docs/plans/complete/2026-12-07-agent-friendly-cli.md):
 // a todo command, or workon, acts on that context without switching
 // the current context, the pointer the TUI and every other command
 // follow. The name must be an existing context's, in any case.

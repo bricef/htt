@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// --expect LINE (docs/plans/active/2026-12-07-agent-friendly-cli.md):
+// --expect LINE (docs/plans/complete/2026-12-07-agent-friendly-cli.md):
 // a command that acts on task N acts only on the task whose line is
 // LINE, task N if it still is, or else the one task with that line, and
 // otherwise refuses, changing nothing. So a batch of changes planned

@@ -1,7 +1,73 @@
 # The CLI for agents and scripts
 
 **Date:** 2026-12-07
-**Status:** In progress
+**Status:** Complete (2026-12-07)
+
+## Outcome
+
+Built as planned on `feat/agent-friendly-cli`, in five commits: the
+plan; the `%` fix; `--expect`; `--context`; the guide, its help topic,
+the skill and the docs. Where it differs from the plan, or adds to it:
+
+- **Piped `show` prints the file's lines** now. It printed a `%` as a
+  format verb (`50%!o(MISSING)f`) unless `--no-color` was given:
+  `Task.ColorString` and `ColoredEntry` used the line as the colour
+  function's format string. The fix reaches every place a task or a
+  log entry is printed in colour, the terminal's too.
+- **The refusal helper is `noContextFlag`**, not `refuseContextFlag`.
+- **`random` on an empty context names it** (`work is empty`), since
+  with `--context` it may not be the current one.
+- **`todo`'s help** says what `--context` and `--expect` do, and
+  points at `htt help agents`.
+- **The guide's test checks code spans too**, not only code blocks
+  (`htt todo context NAME` in a sentence is a command line as much as
+  one in a block), and, for `htt help TOPIC`, that the topic exists.
+- **The guide is about two screens** (112 lines).
+- **`--expect`'s refusals**, the domain's `TaskLineError` under each
+  command's usual prefix: `❌ complete task: task 1 isn't "2026-05-15
+  buy milk", and no task in work has that line: it changed or went;
+  nothing was changed`, and `…, and 2 tasks in work have that line,
+  so htt can't tell which one is meant; nothing was changed`.
+- **On the shared name rule.** Built before the TUI-move branch
+  landed, then rebased onto it: `contextNamed`
+  (`internal/cli/todo_context.go`) now asks `domain.ContextTarget`,
+  with the store's listing and the current context, and refuses when it
+  says no such context exists; its own lookup went. The listing is
+  read before the command's transaction, which is enough: a name it
+  resolves names a context htt never removes. `move` runs the branch's
+  `MoveToTarget` inside `OnTask`, so its task is found and its target
+  named in one transaction, and `add --under`'s parent is found inside
+  `add-to`'s `TransactTarget` too. The guide says `move` makes a target
+  that doesn't exist, so an agent checks the name first.
+
+**Mutations**, each made by hand and caught:
+
+| Mutation | Caught by |
+| --- | --- |
+| `--context` setting the pointer | `TestContextFlag_ActsWithoutSwitching`, `_Status`, `_Workon` |
+| `--context` ignored | every `TestContextFlag_*` test that reads another context |
+| an unknown name taken as a new context (`exists` ignored) | `TestContextFlag_AnUnknownNameMakesNothing` (all but its `!!!` and empty cases), `TestContextNamed` |
+| the current context not counted | `TestContextNamed`, `TestContextFlag_DoneArchiveAndTheCurrentContext` |
+| names compared in their case only (in the lookup before `ContextTarget`) | `TestContextFlag_AnyCase`, `TestContextNamed` |
+| `minusAsDown` not stepping over a flag's value | `TestMinusAsDown`, `TestContextFlag_MinusIsStillDown` |
+| `add-to` taking `--context` | `TestContextFlag_RefusedWhereItMakesNoSense` |
+| `--expect` ignored | every case of `TestExpect_EveryCommandFollowsItsTask`, `TestExpect_ABatchPlannedFromOneListing`, `TestExpect_EditOpensTheTaskFound`, `TestExpect_RefusesATaskNotThereAsExpected` |
+| `--expect` not following (task N only) | `TestResolve`, `TestOnTask_ActsOnTheTaskWhereverItWent`, `TestOnTask_FindsTheTaskInTheFileAsItIsWhenItActs`, `TestOnTasks_ResolvesEachOrActsOnNone`, `TestReplaceFound_FollowsTheTaskByItsLine`, `TestCompleteFound`, the e2e follow and batch tests, `TestSafeWrites_AnEditFollowsItsTask`, `TestSafeWrites_TheAnswerFollowsItsTask` |
+| a duplicate line picking one | `TestFindTask`, `TestResolve`, `TestOnTask_FindsTheTask…/doubled`, `TestReplaceFound_ATaskChangedMeanwhileIsLeftAlone/doubled`, the e2e refusals of `delete 0 --expect bravo` and `add --under 0 --expect-parent bravo` |
+| the find outside the transaction | `TestOnTask_FindsTheTask…`, `TestReplaceFound_*`, `TestCompleteFound` |
+| the REPL keeping a flag | `TestResetReplFlags_ClearsBleedingState` |
+| the guide drifting: `--expect` renamed in the code; a flag misspelt or an argument dropped in the guide | `TestAgentGuide_CommandLinesAreHtts` |
+| the topic printed through cobra's help template | `TestHelpAgents_PrintsTheGuide` |
+
+**Left for Brice:**
+
+- `--context` takes the current context even when it has no file (a
+  fresh install's `todo`), so `--context todo` there reads an empty
+  list rather than failing; any other name needs a file.
+- `edit-done` and `edit-archive` refuse `--context` rather than
+  ignore it; the brief named only `todo context` and `add-to`.
+- The README installs the skill by copying it from a clone; a release
+  could ship it instead.
 
 ## Motivation
 

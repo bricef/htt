@@ -407,6 +407,29 @@ func (c *Context) Complete(strID string, subtasks Subtasks) ([]*Task, error) {
 	return tasks, nil
 }
 
+// AddCompleted adds task to r's done file completed, as if it had been
+// added to the context called from (AddTask) and completed there at
+// once (Complete): dated today unless it has a created date, marked done
+// today, and annotated context:from (`htt todo add-to done`). One
+// transaction, which neither reads nor writes from's own file. From the
+// done file itself, which no task is done in, it's refused, as Complete
+// refuses there, and nothing is added.
+func AddCompleted(r Repository, from string, task *Task) error {
+	if from == DoneContextName {
+		return fmt.Errorf("cannot complete a task already in %q", DoneContextName)
+	}
+	c := &Context{Name: from}
+	now := time.Now()
+	task.StampCreated(now)
+	if _, err := task.markCompleted(c, now); err != nil {
+		return fmt.Errorf("mark task complete: %w", err)
+	}
+	return r.Transact(func(tx Repository) error {
+		c.repo = tx
+		return c.addTo(DoneContextName, []*Task{task})
+	})
+}
+
 // SetPriority assigns priority to the indexed task and persists. Returns
 // (snapshot, mutated) so the CLI can show "Before:" / "After:". Returns
 // an error for priorities outside the valid range [A-C].

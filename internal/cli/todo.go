@@ -190,11 +190,20 @@ The list is named as ` + "`htt todo context`" + ` names it: a context there in
 another case, or with spaces around the name, is that context (Work is
 work); a new name makes the context, stored as a file name (garden plot
 is garden_plot); a name with no letter or digit is refused. done and
-archive, in any case, are htt's own lists.`,
+archive, in any case, are htt's own lists.
+
+A task added to done is added completed, as if added to the current
+context and completed there at once (htt todo do): marked x, completed
+today, created today unless it gives a date, and annotated
+context:NAME with the current context, whose own list is left as it
+is.`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := noContextFlag("add-to names its context; htt todo add --context NAME adds to one too"); err != nil {
 			return err
+		}
+		if domain.MovesToDone(args[0]) {
+			return addCompleted(args[1:])
 		}
 		// The context is named in the transaction the task is added in
 		// (domain.TransactTarget), so a context another htt made
@@ -218,6 +227,37 @@ archive, in any case, are htt's own lists.`,
 		sayAdded(ctx, task, addToUnder, " to "+ctx.ConsoleString())
 		return nil
 	},
+}
+
+// addCompleted is `htt todo add-to done`: the task typed as args, with
+// its --due, added to done completed, as if added to the current
+// context and completed there at once (domain.AddCompleted),
+// and says so as do does. The done file holds no subtasks, so --under
+// is refused, as it was; and so is a current context of done, which no
+// task is done in.
+func addCompleted(args []string) error {
+	switch {
+	case addToUnder != "":
+		return fmt.Errorf("add subtask of task %s to %s: %w", addToUnder, domain.DoneContextName, domain.ErrNotATree)
+	case expectParent != "":
+		return errors.New("--expect-parent needs --under: it's the line of the task --under names")
+	}
+	task, err := typedTask(args, addToDue)
+	if err != nil {
+		return err
+	}
+	from, err := repo().CurrentContextName()
+	if err != nil {
+		return fmt.Errorf("read the current context: %w", err)
+	}
+	if from == domain.DoneContextName {
+		return errors.New("add task to done: the current context is done, and a task completed is annotated with the context it was done in: switch to that context first")
+	}
+	if err := domain.AddCompleted(repo(), from, task); err != nil {
+		return fmt.Errorf("add task to done: %w", err)
+	}
+	printCompleted([]*domain.Task{task})
+	return nil
 }
 
 // applyDueFlag resolves a --due flag value (absolute date or natural-

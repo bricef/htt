@@ -27,10 +27,13 @@ test/
   architecture/            asserts the import rules below
 docs/
   architecture.md          you are here
+  agents.md                the guide for LLM agents and scripts; htt help agents prints it
+  embed.go                 package docs: embeds agents.md (go:embed can't reach a parent directory)
   design/                  designs that stand as references: what a feature is and how it behaves, without how it's built
   plans/active/            in-flight design docs
   plans/complete/          historical record of merged design docs
   archive/                 older notes preserved for context
+skills/htt/                a Claude Code skill that sends the agent to htt help agents
 ```
 
 ## Layering and the architecture test
@@ -586,6 +589,24 @@ finds its task and names its target, `MoveToTarget`, in one). `edit`
 resolves it when it starts, and `workon`, which changes no task file,
 in the list it reads. The flags' values are shared, as only one
 command runs at a time, and `resetReplFlags` clears them.
+
+`--context NAME` (`todo_context.go`) is a persistent flag of `todo`
+and a flag of `workon`: `todoContext` loads the context a command acts
+on, the current one or the one `contextNamed` finds: the one
+`domain.ContextTarget` names among the store's listing and the current
+context, refused when it says no such context exists, so a typo never
+makes one. It never sets the pointer. `todo context`, `add-to`, `edit-done` and
+`edit-archive` refuse it (`noContextFlag`). `minusAsDown` steps over a
+flag's value as cobra does (`flagTakesValue`), so `-` after
+`--context work` is still `down`; `--no-color` is registered with
+`RootCmd` in `root.go` for it, so `RootCmd` has every flag.
+
+`htt help agents` (`agents.go`) is a help topic, a command that
+doesn't run, whose help prints `docs.Agents`: `docs/agents.md`,
+embedded by the `docs` package beside it (`docs/embed.go`). A test
+(`agents_test.go`) checks every `htt …` command line in the guide
+against `RootCmd`: cobra's `Find`, each flag looked up, and the
+command's argument check, running nothing.
 
 Commands that write a task the user typed (`todo add`, `add-to`,
 `replace`, `edit`, and `log add` for a time-log entry) warn about it

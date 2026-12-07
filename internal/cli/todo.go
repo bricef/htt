@@ -33,7 +33,8 @@ Every command that acts on task N takes --expect LINE, the task's
 whole line: it acts on task N if its line is LINE, or else on the one
 task whose line is LINE, and otherwise changes nothing. So changes
 planned from one listing find their tasks, however the changes before
-them moved the numbers.`,
+them moved the numbers. htt help agents is the guide for scripts and
+LLM agents.`,
 	Args:    cobra.NoArgs,
 	Aliases: []string{"t"},
 	RunE: func(cmd *cobra.Command, args []string) error {

@@ -29,7 +29,6 @@ Each confirmed against `main` on 2026-11-23.
 - Tasks
   - [ ] Dedup: find duplicate and similar tasks (edit distance?)
   - [ ] Manage contexts: archive, delete, merge
-  - [ ] Complete tasks across contexts (`htt do context/line`)
   - [ ] "Where is <>?": which context holds a task
   - [ ] Restore a deleted task from the archive (`htt todo restore`)
   - [ ] Query language (`htt todo show --filter` covers the common
@@ -77,6 +76,16 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] htt for scripts and LLM agents (2026-12-07): `--context NAME` on
+      the `todo` commands and `workon` acts on that context without
+      switching to it, and refuses a name no context has (was the
+      wishlist's "Complete tasks across contexts"); `--expect LINE`
+      makes a command act on the task with that line, followed however
+      the numbers shifted, or change nothing; `htt help agents` prints
+      the guide for agents (`docs/agents.md`), and `skills/htt` is a
+      Claude Code skill that sends Claude to it. On the way: a `%` in
+      a task printed mangled unless `--no-color` was given. See
+      `docs/plans/complete/2026-12-07-agent-friendly-cli.md`
 - [x] Interactive: move a task to another context (2026-12-07): `m`
       moves the selected task, with its subtasks, to a context named as
       `c` names them (`Work` is `work`; a new name makes the context),

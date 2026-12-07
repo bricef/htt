@@ -11,7 +11,7 @@ import (
 )
 
 // Moving a task into done completes it, as `htt todo do` does
-// (docs/plans/active/2026-12-07-move-to-done.md): `htt todo move N
+// (docs/plans/complete/2026-12-07-move-to-done.md): `htt todo move N
 // done` runs do's own code.
 
 // lockFile is the lock htt makes in the data directory for its first

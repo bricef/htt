@@ -16,7 +16,7 @@ import (
 )
 
 // m with done does what x does on the task
-// (docs/plans/active/2026-12-07-move-to-done.md): it completes it, as
+// (docs/plans/complete/2026-12-07-move-to-done.md): it completes it, as
 // x completes it, asking first about its open subtasks.
 
 // dirState is everything in the directory of m's files: each entry by

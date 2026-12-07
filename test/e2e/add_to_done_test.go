@@ -7,7 +7,7 @@ import (
 )
 
 // `htt todo add-to done` adds the task completed
-// (docs/plans/active/2026-12-07-move-to-done.md).
+// (docs/plans/complete/2026-12-07-move-to-done.md).
 
 // add-to done adds the task completed, as if added to the current
 // context and completed at once: completed and created today, annotated

@@ -1,7 +1,105 @@
 # Moving a task into done completes it
 
 **Date:** 2026-12-07
-**Status:** In progress
+**Status:** Complete (2026-12-07)
+
+## Outcome
+
+Built as planned on `fix/move-to-done-completes`: the plan; `move N
+done` running `do`'s code (`completeTask`); the TUI's `m` with done
+running `x`'s (`completeShown`, through `completeInstead`); `add-to
+done` adding the task completed; add-to done's date warnings, a commit
+of its own; the docs. What each says:
+
+```
+$ htt todo move 2 done
+Completed: x 2026-12-07 Pack the van context:todo
+$ htt todo move 0 Done < /dev/null
+❌ task 0 has 1 open subtask, and there's no terminal to ask on: give --leave-subtasks to complete it alone, or --with-subtasks to complete them too
+$ htt todo move 0 ' DONE ' --leave-subtasks
+Completed: x (A) 2026-12-07 Plan the launch +work id:1 context:todo
+$ htt todo move 0 work --with-subtasks
+❌ --leave-subtasks and --with-subtasks are for a move into done, which completes the task as htt todo do does
+$ htt todo move --context done 0 done
+❌ move task: cannot move task to its current context "done"
+$ htt todo add-to done call the plumber
+Completed: x 2026-12-07 2026-12-07 call the plumber context:todo
+$ htt todo add-to done call the bank        # done the current context
+❌ add task to done: the current context is done, and a task completed is annotated with the context it was done in: switch to that context first
+```
+
+In the TUI, the line below the input reads `completes the task, as x
+does`; Enter closes the input, and what follows is `x`'s: `Task 0 has
+3 open subtasks.` and its question, or the task completed.
+
+Beyond the plan, or differing from it:
+
+- **`AddCompleted` is a function, `domain.AddCompleted(r, from,
+  task)`**, not a method of `Context`: there's no context to call it
+  on, since the current context's file is neither read nor written.
+- **add-to done warns about the dates typed** (`warnTypedDone`, a
+  commit of its own). add-to warns about a task it adds, naming the
+  line it went to; add-to done used to, adding through the done file's
+  context, and the append (which doesn't read the file) had lost it.
+  The file is read for the line only when the task has a date to warn
+  about.
+- **A failure to save** (another htt busy, a read-only directory) on
+  the TUI's Enter on done says what `x`'s says and keeps the input
+  open with `done`, as a failed move does; a task changed elsewhere
+  closes it, as for a move.
+- **Already-completed lines** do what `do` does (decision 6), shown:
+
+  ```
+  $ htt todo move 3 done        # x 2026-01-02 2026-01-01 Old done by hand context:work
+  Completed: x 2026-12-07 2026-01-01 Old done by hand context:todo
+  $ htt todo move --context archive 0 done   # x 2026-01-02 Restored context:work archived-from:done deleted-on:2026-03-01
+  Completed: x 2026-12-07 Restored context:archive archived-from:done deleted-on:2026-03-01
+  ```
+
+  `add-to done 'x 2026-01-02 2026-01-01 typed'` likewise gives
+  `x 2026-12-07 2026-01-01 typed context:todo`.
+- **The agent guide has a test** (`TestMoveToDone_TheAgentGuideSaysSo`)
+  that it says a move into done completes the task and needs `do`'s
+  answer about open subtasks.
+
+The tests were written first and seen failing, as each commit says.
+**Mutations**, each made by hand and caught:
+
+| Mutation | Caught by |
+| --- | --- |
+| `move N done` appending the line as before | `TestMoveToDone_IsDo`, `…_AsksOnATerminalAsDoDoes` |
+| `move` ignoring `--leave-subtasks` / `--with-subtasks` | `TestMoveToDone_IsDo` (both flags' cases) |
+| the flags accepted with another target | `TestMoveToDone_TheFlagsAreForDoneOnly` |
+| `move N done` from done completing (`do`'s refusal) | `TestMoveToDone_FromDoneIsRefused` |
+| `MovesToDone` only for `done` as typed | `TestMovesToDone`; `Done` and `' DONE '` in `TestMoveToDone_IsDo`, `TestMoveToDone_IsX`; `TestAddToDone_AddsTheTaskCompleted`; the TUI's preview test |
+| `add-to done` appending the task open, as before | `TestAddToDone_AddsTheTaskCompleted`, `…_Refusals` |
+| `AddCompleted` without the `context:` annotation | `TestAddCompleted_IsAddThenComplete`, `TestAddToDone_AddsTheTaskCompleted` |
+| `AddCompleted` without the created date | the same |
+| `add-to done` with done current not refused by the CLI | `TestAddToDone_Refusals` |
+| `AddCompleted` from done not refused | `TestAddCompleted_RefusedInDone` |
+| `add-to done --under` ignored | `TestAddToDone_Refusals` |
+| the TUI's `m` with done moving as before | `TestMoveToDone_IsX`; the elsewhere table's `m done, then A` |
+| the TUI's `m` completing without asking about open subtasks | `TestMoveToDone_AsksAsXDoes`, `…_FollowsTheTask` |
+| `m` with done on the done tab completing | `TestMove_Refusals` |
+| the preview not saying done completes | `TestMoveToDone_ThePreviewSaysItCompletes`, `TestMove_PreviewsWhatEnterDoes` |
+| a failure to save closing the input | `TestMoveToDone_AFailureStaysOpen` |
+| the input left open after completing | `TestMoveToDone_IsX` |
+| add-to done's date warning not given; given for the first line with the task's text; for the typed task (no line); with the file read through the warning repository | `TestAddToDone_WarnsAboutTheDatesTyped` |
+
+**Left for Brice:**
+
+- **Restoring a done task from the archive.** `move --context archive
+  N done` used to put a deleted done task back as it was; now, as
+  `do --context archive N` always did, it's completed again: today's
+  date, `context:archive` in place of the context it was done in. A
+  done task can go back intact only by editing the files.
+- **`add-to done` takes the current context** for `context:`, and
+  `add-to` refuses `--context`, so a script or an agent can't name the
+  context the task was done in without switching (`add-to done
+  --context work` could). The agent guide doesn't mention `add-to
+  done`.
+- `htt todo add --context done TEXT`, and `add` with done current,
+  still add an open task to done (out of scope, below).
 
 ## Motivation
 

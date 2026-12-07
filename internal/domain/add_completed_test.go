@@ -2,7 +2,7 @@ package domain_test
 
 // AddCompleted (`htt todo add-to done`): a task added to the done file
 // completed, as if added to the context and completed at once
-// (docs/plans/active/2026-12-07-move-to-done.md).
+// (docs/plans/complete/2026-12-07-move-to-done.md).
 
 import (
 	"slices"

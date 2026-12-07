@@ -106,6 +106,7 @@ var changingActions = []struct {
 	{"shift+tab", 3, []tea.Msg{shiftTab}, []string{launch[0], launch[1], launch[2], "Call three venues p:1", launch[4]}},
 	{"e", 1, append(append(runes("e"), runes(" now")...), enter), []string{launch[0], "Write the announcement p:1 +work now", launch[2], launch[3], launch[4]}},
 	{"s", 4, append(append(runes("s"), runes("Load")...), enter), []string{launch[0], launch[1], launch[2], launch[3], "Pack the van id:3", "2026-05-16 Load p:3"}},
+	{"m", 2, append(append(runes("m"), runes("work")...), enter), []string{launch[0], launch[1], launch[4]}},
 }
 
 // A task added elsewhere while the TUI is open stays, whatever the TUI

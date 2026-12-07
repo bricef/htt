@@ -90,6 +90,7 @@ Persistent methods that go through the repo:
 - `Delete(strID string) ([]*Task, error)` (the task and its subtree)
 - `Replace(strID string, replacement *Task) (snapshot *Task, error)`
 - `Move(strID, toName string) ([]*Task, error)` (the task and its subtree)
+- `MoveToTarget(strID, typed string) ([]*Task, string, error)` (`Move` to the context `ContextTarget` names for a name as the user typed it, applied in the move's transaction; the TUI's `m`)
 - `Complete(strID string, subtasks Subtasks) ([]*Task, error)`
 - `SetPriority(strID, priority string) (snapshot, mutated *Task, error)`
 - `IncreasePriority(strID string) (snapshot, mutated *Task, error)`
@@ -638,6 +639,24 @@ a line runs).
   `Model` uses too) and shows the context's tab through `showTab`,
   without setting the pointer again. A refusal or a failure keeps the
   input open, the status line saying why.
+- **Moving a task** (`move.go`). `m` opens the task input for a
+  context's name (`inputMove`), remembering the task's index and line
+  as an edit does, so `followInput` keeps it on the task through the
+  watch's reloads; the contexts are listed once, when it opens
+  (`model.names`). The other contexts, then `done` and `archive`
+  (`moveTargets`), are the text input's suggestions, which Tab
+  completes; the preview is `domain.ContextTarget` over that listing:
+  the new context Enter would make, or the name it stores when that
+  isn't what's typed. Enter goes through `onShown`, which finds the
+  task by its line, and calls `Context.MoveToTarget`, which lists the
+  contexts and applies `ContextTarget` inside the move's transaction,
+  so the context the task goes to is the one there then, in whatever
+  case; `Move` refuses the context the task is in (`ErrMoveToCurrent`:
+  any spelling of it names it). A refusal or a failure keeps the input
+  open; a task gone closes it. Then `refresh`, `showTasks(-1)` (the
+  cursor's row, so the task that took the moved one's place) and
+  `listTabs`, so a context the move made has its tab; the pointer is
+  left alone.
 - **Watching** (`watch.go`). `Init` starts a tick (`watchMsg`) each
   second for a list with a file (`ContextPath`); each tick stats it
   (`look`) and, when it's another file (an atomic replacement), or
@@ -645,7 +664,7 @@ a line runs).
   (`model.seen`), reloads the list (`reloadShown`) and shows it, the
   selection on the same task by its text. What holds a task by its
   number across the reload follows it by its text too: the task input
-  open for an edit or a subtask (`followInput`: its prompt, preview and
+  open for an edit, a subtask or a move (`followInput`: its prompt, preview and
   check name the task's number now; a task gone leaves the input open
   with what was typed, saying it can't be saved, and Enter closes it)
   and the question about open subtasks (`followQuestion`). A search
@@ -695,7 +714,7 @@ a line runs).
   Rows are tokenised as they're drawn (about 50µs a line), so there's
   no cache to keep in step with the tasks.
 - **The task input** (`input.go`) serves adding (`n`) and editing
-  (`e`), and a new context's name (above); `model.input` says which, and an edit remembers the task's
+  (`e`), a new context's name and the context to move a task to (above); `model.input` says which, and an edit (or a move) remembers the task's
   index and line. `readDraft` turns what's typed into the line a save
   writes: `due:` phrases resolved through `dates.ParsePhrase`, and for
   a new task `Task.StampCreated`, the same stamp `Context.AddTask`

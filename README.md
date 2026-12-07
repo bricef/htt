@@ -26,7 +26,8 @@ also edit by hand.
 - **Three ways in**: one-shot commands, a todo-mode shell (`htt repl`)
   and a full-screen TUI (`htt interactive`) with search, in-place
   editing with a live preview and tag completion, new contexts made
-  in place (`c`), subtasks folded and nested a level at a time
+  in place (`c`), tasks moved to another context with their subtasks
+  (`m`), subtasks folded and nested a level at a time
   (`Tab`, `Shift-Tab`), task lines coloured by priority, tag and
   date, nine colour themes (see
   [TUI themes](#tui-themes)) and per-colour config.

@@ -238,6 +238,41 @@ func TestTUI_NewContext_MakesItsFileAndSwitchesToIt(t *testing.T) {
 	assertViewNotContains(t, v, "in todo")
 }
 
+// m, part of a context's name, Tab, Enter: the task and its subtask go
+// to that context, under the name it's stored by; the TUI stays on its
+// tab, the pointer with it.
+func TestTUI_Move_TakesTheTaskAndItsSubtaskToAnotherContext(t *testing.T) {
+	e := newTUIEnv(t)
+	e.seedContext("todo", "Plan id:1", "Write p:1", "Other")
+	e.seedContext("work", "in work")
+	e.seedCurrentContext("todo")
+	e.start("todo")
+
+	e.press('m')
+	assertViewContains(t, e.view(), "contexts: work, done, archive")
+	e.type_("Wo")
+	assertViewContains(t, e.view(), "new context Wo")
+	e.pressKey(tea.KeyTab)
+	v := e.view()
+	assertViewContains(t, v, "Move to > Work")
+	assertViewContains(t, v, "will be work")
+	e.pressKey(tea.KeyEnter)
+
+	if got := e.readData("todo.txt"); got != "Other\n" {
+		t.Errorf("todo.txt = %q", got)
+	}
+	if got := e.readData("work.txt"); got != "in work\nPlan id:1\nWrite p:1\n" {
+		t.Errorf("work.txt = %q", got)
+	}
+	if got := e.readData("current-context"); got != "todo" {
+		t.Errorf("current-context = %q, want todo", got)
+	}
+	v = e.view()
+	assertViewContains(t, v, `Moved "Plan" and 1 subtask to work.`)
+	assertViewContains(t, v, ">    0 Other")
+	assertViewNotContains(t, v, "Write")
+}
+
 func TestTUI_DateWarningsGoOnTheStatusLineOncePerSession(t *testing.T) {
 	// A line with a date htt can't read loads like any other. The TUI
 	// owns the terminal, so it says so on the status line, never on

@@ -77,6 +77,12 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] Interactive: move a task to another context (2026-12-07): `m`
+      moves the selected task, with its subtasks, to a context named as
+      `c` names them (`Work` is `work`; a new name makes the context),
+      `Tab` completing the other contexts; the task's own context, a
+      name with no letter or digit and a task that is only its link are
+      refused. See `docs/plans/complete/2026-12-07-tui-move.md`
 - [x] Interactive: new contexts (2026-12-03): `c` makes a context
       with its empty file and switches to its tab, or to the context
       of that name there already (case aside); `done`, `archive` and
@@ -88,6 +94,11 @@ Each confirmed against `main` on 2026-11-23.
       around it; a name with no letter or digit is refused; `done` and
       `archive` can still be switched to, but no context is made under
       those names
+- [x] `htt todo move` and `add-to` name their context as the TUI's `m`
+      does (2026-12-07): `Work` is `work`, a new name is stored as
+      `htt todo context` stores it, a name with no letter or digit is
+      refused, and `move` refuses the task's own context however it's
+      spelled
 - [x] Subtasks (2026-11-23): tasks within tasks, recorded with
       topydo's `id:` and `p:` tags; `todo add --under`, `nest`,
       `unnest`; subtrees kept below their parents in the file,

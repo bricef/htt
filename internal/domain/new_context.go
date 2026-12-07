@@ -91,6 +91,68 @@ func CreateContext(r Repository, name string) (stored string, existed bool, err 
 	return stored, existed, nil
 }
 
+// ContextTarget is the context a task sent to the context called typed
+// goes to (the TUI's m), among the contexts names lists, by the rule
+// the TUI's c names contexts by:
+//   - done or archive, in any case: htt's own file of that name;
+//   - a context names lists, compared regardless of case (Work is
+//     work's file on macOS and Windows), its spaces trimmed and made a
+//     file name as NewContextName makes it: that context, by its own
+//     name, itself first, else the first in another case;
+//   - any other name: NewContextName's name for it, a new context, or
+//     its refusal (ErrInvalidContextName).
+//
+// exists says whether it's htt's own file or a context names lists.
+// names is a listing (Repository.ContextNames): a move reads it inside
+// its transaction (Context.MoveToTarget), so a context another htt made
+// meanwhile is found; a view previewing what typing would do can list
+// them once.
+func ContextTarget(names []string, typed string) (name string, exists bool, err error) {
+	if own, ok := OwnContextName(typed); ok {
+		return own, true, nil
+	}
+	if found, ok := sameContextName(names, ContextFileName(strings.TrimSpace(typed))); ok {
+		return found, true, nil
+	}
+	name, err = NewContextName(typed)
+	if err != nil {
+		return "", false, err
+	}
+	return name, false, nil
+}
+
+// TransactTarget runs body as one transaction of r
+// (Repository.Transact) on the context ContextTarget names for typed
+// among the contexts the transaction lists, loaded in it (`htt todo
+// add-to`): a context another htt made meanwhile, in another case, is
+// the one body gets. Since body may run more than once, it decides from
+// the context alone; the persistent methods it calls on it are part of
+// the transaction. A name ContextTarget refuses changes nothing, body
+// not run. Afterwards the context, returned, is r's, holding what body
+// left it, as a context r loaded would.
+func TransactTarget(r Repository, typed string, body func(c *Context) error) (*Context, error) {
+	var ctx *Context
+	err := r.Transact(func(tx Repository) error {
+		names, err := tx.ContextNames()
+		if err != nil {
+			return err
+		}
+		name, _, err := ContextTarget(names, typed)
+		if err != nil {
+			return err
+		}
+		if ctx, err = tx.Context(name); err != nil {
+			return err
+		}
+		return body(ctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	ctx.repo = r
+	return ctx, nil
+}
+
 // sameContextName finds name among names: itself, or else the first
 // that differs from it only in case.
 func sameContextName(names []string, name string) (string, bool) {

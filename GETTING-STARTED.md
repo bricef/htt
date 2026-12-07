@@ -213,6 +213,14 @@ done list, as it always has, but no context is made under those names
 in any other case. The TUI's `c` follows the same rules (see "New
 contexts" under [Optional: interactive mode](#optional-interactive-mode)).
 
+`htt todo add-to` and `htt todo move` name the context they write to
+by the same rules, a new name making it: `htt todo move 1 Work` moves
+the task into `work`, `htt todo add-to "garden plot" dig` adds to
+`garden_plot`, and a name with no letter or digit is refused, as is
+moving a task to the context it's in, however that's spelled. `done`
+and `archive`, in any case, are htt's own lists: a task moved there
+goes as it is.
+
 ## Finding and changing tasks
 
 `htt todo search` (aliases `query`, `q`) shows the tasks matching a
@@ -1214,6 +1222,7 @@ files. The keys:
 | `/`                  | search (see below); `Enter` applies it, `Esc` clears it |
 | `x`                  | complete the task (one with open subtasks asks first: `x`, `A` or any other key to cancel) |
 | `d`                  | delete the task, with its subtasks (they move to the archive) |
+| `m`                  | move the task, with its subtasks, to another context: type its name (`Tab` completes), `Enter` to move, `Esc` to cancel |
 | `+` / `-`            | raise / lower its priority                      |
 | `n` or `a`           | add a task: type it, `Enter` to add, `Esc` to cancel |
 | `e`                  | edit the task: change it, `Enter` to save, `Esc` to cancel |
@@ -1298,6 +1307,25 @@ since macOS and Windows keep `Work` and `work` in one file. `done` and
 `archive`, htt's own lists, and a name with no letter or digit are
 refused: the line above the keymap says why, and the input stays open
 to change it. `Esc` cancels.
+
+**Moving tasks.** `m` moves the task under the cursor, with its
+subtasks, to another context. It opens an input for the context's name:
+`Tab` completes it from the other contexts, `done` and `archive`
+included (`Ctrl-N` / `Ctrl-P` step through the others that match), and
+while the input is empty the line below lists them. As you type, that
+line says what `Enter` will do when it's more than moving the task to a
+context there: `new context garden_plot` for a name no context has, or
+the name htt will store when it isn't what you typed (`Work` will be
+`work`, as for `c`). `Enter` moves the task as `htt todo move` does: it
+becomes top-level there, ids that clash are renumbered, and a done task
+moved from the done tab back to the context it was completed in links
+up with its subtasks again. You stay on the tab you were on, the cursor
+on the task that took the moved one's place, and the line above the
+keymap says so: `Moved "Book the venue" and 1 subtask to work.` The
+context the task is in (however it's spelled), a name with no letter
+or digit, and a task whose only text is its `p:`, which it would lose
+(`done` and `archive` take it as it is), are refused there, and the
+input stays open to change the name. `Esc` cancels.
 
 `f` hands the terminal to your editor (see [Your editor](#your-editor))
 and reloads the file when the editor exits. If no editor is set, or

@@ -45,10 +45,11 @@ type model struct {
 	keys          KeyBindingController
 	showHelp      bool
 	input         inputMode           // what the task input is open for
-	editIndex     int                 // inputEdit, inputSubtask: the index of the task being edited, or the parent
-	editRaw       string              // inputEdit, inputSubtask: its line when the input opened
-	editGone      bool                // inputEdit, inputSubtask: a reload found the task changed or removed (followInput)
+	editIndex     int                 // inputEdit, inputSubtask, inputMove: the index of the task being edited, the parent, or the task moving
+	editRaw       string              // inputEdit, inputSubtask, inputMove: its line when the input opened
+	editGone      bool                // inputEdit, inputSubtask, inputMove: a reload found the task changed or removed (followInput)
 	tags          map[string][]string // tags to complete, by sigil; gathered when the input opens
+	names         []string            // inputMove: the contexts listed when the input opened (move.go)
 	textInput     textinput.Model
 	logger        *slog.Logger // diagnostics; never the terminal
 	status        string       // one-line message for the user; cleared on the next key
@@ -90,6 +91,10 @@ var controller = NewKeyBindingController().
 	AddBinding(Delete, key.NewBinding(
 		key.WithKeys("d"),
 		key.WithHelp("d", "delete"),
+	)).
+	AddBinding(MoveTask, key.NewBinding(
+		key.WithKeys("m"),
+		key.WithHelp("m", "move to context"),
 	)).
 	AddBinding(NextContext, key.NewBinding(
 		key.WithKeys("right", "l"),
@@ -331,6 +336,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return ReplaceTask.Act(m)
 				case inputContext:
 					return CreateContext.Act(m)
+				case inputMove:
+					return MoveToContext.Act(m)
 				}
 				return AddTask.Act(m)
 			case tea.KeyEsc:
@@ -486,6 +493,8 @@ func (m model) footerView() string {
 		keys = questionKeys{}
 	case m.input == inputContext:
 		keys = contextInputKeys{}
+	case m.input == inputMove:
+		keys = moveInputKeys{}
 	case m.input != inputClosed:
 		keys = inputKeys{}
 	}

@@ -257,7 +257,33 @@ func addCompleted(args []string) error {
 		return fmt.Errorf("add task to done: %w", err)
 	}
 	printCompleted([]*domain.Task{task})
+	warnTypedDone(task)
 	return nil
+}
+
+// warnTypedDone warns about the dates of task, typed and appended to
+// the done file (add-to done), as add-to warns about a task it adds to
+// a context (warnTypedTask), naming the line it went to. The append
+// doesn't read the file, so it's read here for that line only when
+// there's something to say: the last line of the file that is task's.
+func warnTypedDone(task *domain.Task) {
+	if len(task.DateWarnings()) == 0 {
+		return
+	}
+	r := baseRepo() // without the warnings about the file's other lines
+	done, err := r.Context(domain.DoneContextName)
+	if err != nil {
+		return // the next command to read the file says why
+	}
+	var last *domain.Task
+	for _, t := range done.Tasks {
+		if t.Raw == task.Raw && (last == nil || t.FileLine > last.FileLine) {
+			last = t
+		}
+	}
+	if last != nil {
+		warnDates(contextFile(r, done), []*domain.Task{last})
+	}
 }
 
 // applyDueFlag resolves a --due flag value (absolute date or natural-

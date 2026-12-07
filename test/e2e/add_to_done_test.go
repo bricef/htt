@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,33 @@ func TestAddToDone_Refusals(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A task typed with a date htt can't read warns as add-to done writes
+// it, as add-to warns about a task it adds to a context: the warning
+// names the done file and the line the task went to. Fine dates say
+// nothing.
+func TestAddToDone_WarnsAboutTheDatesTyped(t *testing.T) {
+	d := today()
+	e := newEnv(t)
+	// The task is appended, the blank line kept: it's on line 4.
+	e.writeData("done.txt", "x 2026-01-02 Old context:todo\n\nx 2026-01-03 Older context:todo\n")
+	done := filepath.Join(e.dataDir, "done.txt")
+
+	r := e.mustRun("todo", "add-to", "done", "pay rent due:2026-02-30")
+	assertEqual(t, "stdout", r.stdout, "Completed: x "+d+" "+d+" pay rent due:2026-02-30 context:todo\n")
+	assertEqual(t, "stderr", r.stderr,
+		"warning: "+done+":4: due:2026-02-30 isn't a real date, so the task has no due date\n")
+	assertEqual(t, "done.txt", e.readData("done.txt"), "x 2026-01-02 Old context:todo\n\nx 2026-01-03 Older context:todo\n"+
+		"x "+d+" "+d+" pay rent due:2026-02-30 context:todo\n")
+
+	// The same task again: the line it went to is the last.
+	r = e.mustRun("todo", "add-to", "done", "pay rent due:2026-02-30")
+	assertEqual(t, "again: stderr", r.stderr,
+		"warning: "+done+":5: due:2026-02-30 isn't a real date, so the task has no due date\n")
+
+	r = e.mustRun("todo", "add-to", "done", "renew passport due:2026-12-01")
+	assertEqual(t, "a fine task: stderr", r.stderr, "")
 }
 
 // add-to's help says what adding to done does.

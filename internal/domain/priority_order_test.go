@@ -162,3 +162,43 @@ func TestAddTask_LandsAtItsPriority(t *testing.T) {
 		t.Errorf("the task added is numbered %d, want 3, where it is", added.Line)
 	}
 }
+
+// A priority change in the done file or the archive changes the task's
+// line and nothing else: those lists keep the order they were written
+// in, as arranging leaves them.
+func TestPriorityChange_TheDoneFileAndTheArchiveKeepTheirOrder(t *testing.T) {
+	lines := []string{
+		"x 2026-01-03 plain context:work",
+		"x (A) 2026-01-02 urgent context:work",
+		"(C) 2026-01-01 deleted archived-from:home deleted-on:2026-01-04",
+		"x (B) 2026-01-01 b context:work",
+	}
+	for _, name := range []string{DoneContextName, ArchiveContextName} {
+		for _, change := range []struct {
+			label string
+			do    func(c *Context) (*Task, *Task, error)
+			at    int // the line changed
+			want  string
+		}{
+			{"priority 0 A", func(c *Context) (*Task, *Task, error) { return c.SetPriority("0", "A") }, 0, "x (A) 2026-01-03 plain context:work"},
+			{"up 0", func(c *Context) (*Task, *Task, error) { return c.IncreasePriority("0") }, 0, "x (C) 2026-01-03 plain context:work"},
+			{"down 1", func(c *Context) (*Task, *Task, error) { return c.DecreasePriority("1") }, 1, "x (B) 2026-01-02 urgent context:work"},
+		} {
+			repo := newFakeRepo()
+			repo.files[name] = tasksOf(t, lines...)
+			c, _ := repo.Context(name)
+			if _, _, err := change.do(c); err != nil {
+				t.Fatalf("%s in %s: %v", change.label, name, err)
+			}
+			want := slices.Clone(lines)
+			want[change.at] = change.want
+			var got []string
+			for _, task := range repo.files[name] {
+				got = append(got, task.Raw)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s in %s saved:\n  %q\nwant:\n  %q", change.label, name, got, want)
+			}
+		}
+	}
+}

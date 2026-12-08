@@ -152,3 +152,34 @@ func TestPriorityOrder_PriorityChangesStillReorder(t *testing.T) {
 		assertEqual(t, strings.Join(step.args, " "), e.readData("todo.txt"), step.want)
 	}
 }
+
+// The done file and the archive keep the order they were written in:
+// listed so, and a priority change there changes the task's line alone.
+func TestPriorityOrder_TheDoneFileAndTheArchiveKeepTheirOrder(t *testing.T) {
+	e := newEnv(t)
+	const done = "x 2026-01-03 2026-01-01 plain context:todo\n" +
+		"x (A) 2026-01-02 2026-01-01 urgent context:todo\n" +
+		"x (C) 2026-01-01 2026-01-01 low context:todo\n"
+	const archive = "plain archived-from:todo deleted-on:2026-01-03\n" +
+		"(A) urgent archived-from:todo deleted-on:2026-01-03\n"
+	e.writeData("done.txt", done)
+	e.writeData("archive.txt", archive)
+
+	assertEqual(t, "show --context done", e.mustRun("todo", "show", "--context", "done").stdout, "\n"+
+		"  0 x 2026-01-03 2026-01-01 plain context:todo\n"+
+		"  1 x (A) 2026-01-02 2026-01-01 urgent context:todo\n"+
+		"  2 x (C) 2026-01-01 2026-01-01 low context:todo\n"+
+		"\n(done): 3 tasks\n")
+
+	e.mustRun("todo", "priority", "--context", "done", "0", "B")
+	e.mustRun("todo", "down", "--context", "done", "1")
+	assertEqual(t, "done.txt", e.readData("done.txt"),
+		"x (B) 2026-01-03 2026-01-01 plain context:todo\n"+
+			"x (B) 2026-01-02 2026-01-01 urgent context:todo\n"+
+			"x (C) 2026-01-01 2026-01-01 low context:todo\n")
+
+	e.mustRun("todo", "up", "--context", "archive", "0")
+	assertEqual(t, "archive.txt", e.readData("archive.txt"),
+		"(C) plain archived-from:todo deleted-on:2026-01-03\n"+
+			"(A) urgent archived-from:todo deleted-on:2026-01-03\n")
+}

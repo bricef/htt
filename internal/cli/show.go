@@ -173,8 +173,9 @@ type sortAxis struct {
 }
 
 var sortAxes = map[string]sortAxis{
-	// No priority ranks below C, as in Context.Sort. Every task has a
-	// value on this axis, so -priority puts unprioritised tasks first.
+	// No priority ranks below C, as in the list's own order
+	// (domain.NewTree). Every task has a value on this axis, so
+	// -priority puts unprioritised tasks first.
 	"priority": {
 		has: func(*domain.Task) bool { return true },
 		compare: func(a, b *domain.Task) int {

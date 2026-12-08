@@ -140,7 +140,7 @@ func TestSearch_NarrowsByTextFilterWordsAndBoth(t *testing.T) {
 		{"MILK", []string{"buy milk", "Milk the goat"}}, // case-insensitive
 		{"buy milk", []string{"buy milk"}},              // every word must match
 		{"priority:A", []string{"buy milk", "water the plants @home"}},
-		{"has-tag:home", []string{"call the plumber @home", "water the plants @home"}},
+		{"has-tag:home", []string{"water the plants @home", "call the plumber @home"}}, // (A) first
 		{"overdue", []string{"buy milk"}},
 		{"due-soon", []string{"call the plumber @home"}},
 		{"priority:A home", []string{"water the plants @home"}}, // filter word AND text

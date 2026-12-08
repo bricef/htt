@@ -2,6 +2,7 @@ package storage
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,8 +44,8 @@ func runRepositoryContract(t *testing.T, newRepo func(t *testing.T) domain.Repos
 		original := &domain.Context{
 			Name: "todo",
 			Tasks: []*domain.Task{
-				mustTask(t, "buy milk"),
 				mustTask(t, "(A) call alice"),
+				mustTask(t, "buy milk"),
 			},
 		}
 		if err := r.Save(original); err != nil {
@@ -60,11 +61,48 @@ func runRepositoryContract(t *testing.T, newRepo func(t *testing.T) domain.Repos
 		if len(loaded.Tasks) != 2 {
 			t.Fatalf("len(Tasks) = %d, want 2", len(loaded.Tasks))
 		}
-		if loaded.Tasks[0].Raw != "buy milk" {
-			t.Errorf("Tasks[0].Raw = %q, want buy milk", loaded.Tasks[0].Raw)
+		if loaded.Tasks[0].Raw != "(A) call alice" {
+			t.Errorf("Tasks[0].Raw = %q, want (A) call alice", loaded.Tasks[0].Raw)
 		}
-		if loaded.Tasks[1].Raw != "(A) call alice" {
-			t.Errorf("Tasks[1].Raw = %q, want (A) call alice", loaded.Tasks[1].Raw)
+		if loaded.Tasks[1].Raw != "buy milk" {
+			t.Errorf("Tasks[1].Raw = %q, want buy milk", loaded.Tasks[1].Raw)
+		}
+	})
+
+	// A context saved out of order (by another tool, say) loads in
+	// priority order, numbered so; the done file and the archive load
+	// as they were written.
+	t.Run("Context loads a context in priority order", func(t *testing.T) {
+		r := newRepo(t)
+		raws := []string{"buy milk", "(C) post the letter", "(A) call alice", "(C) pay the rent"}
+		for _, name := range []string{"todo", domain.DoneContextName, domain.ArchiveContextName} {
+			tasks := make([]*domain.Task, len(raws))
+			for i, raw := range raws {
+				tasks[i] = mustTask(t, raw)
+			}
+			if err := r.Save(&domain.Context{Name: name, Tasks: tasks}); err != nil {
+				t.Fatalf("save %s: %v", name, err)
+			}
+		}
+		for name, want := range map[string][]string{
+			"todo":                    {"(A) call alice", "(C) post the letter", "(C) pay the rent", "buy milk"},
+			domain.DoneContextName:    raws,
+			domain.ArchiveContextName: raws,
+		} {
+			loaded, err := r.Context(name)
+			if err != nil {
+				t.Fatalf("load %s: %v", name, err)
+			}
+			var got []string
+			for i, task := range loaded.Tasks {
+				got = append(got, task.Raw)
+				if task.Line != i {
+					t.Errorf("%s: %q numbered %d at %d", name, task.Raw, task.Line, i)
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s loads as %q, want %q", name, got, want)
+			}
 		}
 	})
 

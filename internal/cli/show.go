@@ -23,7 +23,9 @@ var show = &cobra.Command{
 	Short:   "Show the current tasklist.",
 	Long: `Show the current tasklist.
 
-With no flags, tasks are listed in file order, each subtask indented
+With no flags, tasks are listed in the list's order, the order htt
+writes the file in: by priority, (A) first, then tasks without one,
+tasks of a priority in the order they came; each subtask indented
 under its parent, two spaces a level, after its number. A task whose
 parent was completed (it names a task in the done file) shows at the
 top level, marked "(parent done)". The id: and p: tags that link them

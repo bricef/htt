@@ -155,20 +155,24 @@ func TestNewTree_Properties(t *testing.T) {
 			}
 		}
 
-		// Top-level tasks in the order they came; subtasks by priority,
-		// ties in the order they came.
-		for k := 1; k < len(tree.Roots); k++ {
-			if tree.Roots[k-1].Index > tree.Roots[k].Index {
-				fail("top-level tasks %d and %d swapped", tree.Roots[k-1].Index, tree.Roots[k].Index)
-			}
-		}
-		for _, n := range tree.Nodes {
-			for k := 1; k < len(n.Children); k++ {
-				a, b := n.Children[k-1], n.Children[k]
+		// Every level by priority, ties in the order they came: the
+		// top-level tasks as each task's subtasks.
+		inOrder := func(level []*Node) (int, int, bool) {
+			for k := 1; k < len(level); k++ {
+				a, b := level[k-1], level[k]
 				c := comparePriority(a.Task.Priority, b.Task.Priority)
 				if c > 0 || c == 0 && a.Index > b.Index {
-					fail("subtasks %d and %d of task %d out of order", a.Index, b.Index, n.Index)
+					return a.Index, b.Index, false
 				}
+			}
+			return 0, 0, true
+		}
+		if a, b, ok := inOrder(tree.Roots); !ok {
+			fail("top-level tasks %d and %d out of order", a, b)
+		}
+		for _, n := range tree.Nodes {
+			if a, b, ok := inOrder(n.Children); !ok {
+				fail("subtasks %d and %d of task %d out of order", a, b, n.Index)
 			}
 		}
 
@@ -283,6 +287,25 @@ func TestArrange_Properties(t *testing.T) {
 		}
 		if got, want := outline(NewTree(c.Tasks, nil)), outline(NewTree(tasks, nil)); got != want {
 			t.Fatalf("the arranged list reads as another tree:\n%s\nwant:\n%s", got, want)
+		}
+
+		// The arranged list itself, read by the links alone: the tasks
+		// of each level, the top level as each task's subtasks, come by
+		// priority, ties in the order they came.
+		came := map[*Task]int{}
+		for i, task := range tasks {
+			came[task] = i
+		}
+		parentOf := parents(NewTree(tasks, nil))
+		last := map[*Task]*Task{} // by parent, nil for the top level: the last of its tasks so far
+		for _, task := range c.Tasks {
+			if prev, ok := last[parentOf[task]]; ok {
+				c := comparePriority(prev.Priority, task.Priority)
+				if c > 0 || c == 0 && came[prev] > came[task] {
+					t.Fatalf("%q is arranged before %q, its sibling", prev.Raw, task.Raw)
+				}
+			}
+			last[parentOf[task]] = task
 		}
 
 		// The done file and the archive aren't trees: as they were.

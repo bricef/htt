@@ -614,9 +614,10 @@ func TestContext_IncreasePriority_PersistsSortedOrder(t *testing.T) {
 	_ = ctx.AddTask(mustTask(t, "no pri"))
 	_ = ctx.AddTask(mustTask(t, "(A) urgent"))
 
-	// Bump "no pri" up — it becomes (C). After Sort the on-disk order
-	// should be A first, the two Cs after in stable order.
-	if _, _, err := ctx.IncreasePriority("1"); err != nil {
+	// The adds are already in priority order: (A) urgent, (C) low, no
+	// pri. Bump "no pri" up — it becomes (C). The on-disk order should
+	// be A first, the two Cs after in stable order.
+	if _, _, err := ctx.IncreasePriority("2"); err != nil {
 		t.Fatalf("IncreasePriority: %v", err)
 	}
 

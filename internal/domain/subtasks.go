@@ -364,16 +364,17 @@ func (c *Context) Nest(strID, parentID string) (*Task, *Task, error) {
 }
 
 // Unnest makes the task numbered strID a top-level task, with its
-// subtree, just after the subtree of the top-level task it was under,
-// and persists. It removes every p: on the task, so a task shown at
-// the top level for a broken link or a done parent loses the link. A
-// task with no p: is refused (ErrTopLevel), as is one with no text
-// besides them (ErrOnlyLink).
+// subtree, and persists: at its priority's place among the top-level
+// tasks, after those of its priority up to the one it was under, so
+// just after that one's subtree when they share a priority. It removes
+// every p: on the task, so a task shown at the top level for a broken
+// link or a done parent loses the link. A task with no p: is refused
+// (ErrTopLevel), as is one with no text besides them (ErrOnlyLink).
 //
 // The task needn't move in the list: the list is in tree order, so it
 // is already between the top-level task it was under and the next one,
-// where arranging, which keeps the top level's order, leaves it: right
-// after the subtree it left.
+// and arranging, which keeps the order of tasks of a priority, takes
+// it from there to its place.
 func (c *Context) Unnest(strID string) (*Task, error) {
 	if !c.IsTree() {
 		return nil, ErrNotATree
@@ -468,14 +469,15 @@ func (c *Context) above(strID string) (n, above *Node, err error) {
 }
 
 // UnnestOneLevel makes the task numbered strID, with its subtree, a
-// sibling of its parent, placed just after the parent's subtree: under
-// its grandparent, or, under a top-level task, at the top level. It
+// sibling of its parent, at its priority's place among its new
+// siblings, after those of its priority up to its old parent: under its
+// grandparent, or, under a top-level task, at the top level. It
 // persists and returns the task, as saved: the TUI's Shift-Tab. A
 // top-level task is refused (ErrTopLevel), as is one with no text
 // besides its p: going to the top level (ErrOnlyLink). As for Unnest,
 // the task needn't move in the list: it is already between its parent
-// and the parent's next sibling, which arranging, keeping the order of
-// siblings of a priority, leaves it between.
+// and the parent's next sibling, and arranging, keeping the order of
+// siblings of a priority, takes it from there to its place.
 func (c *Context) UnnestOneLevel(strID string) (*Task, error) {
 	if !c.IsTree() {
 		return nil, ErrNotATree

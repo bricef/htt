@@ -284,7 +284,8 @@ func TestContext_NestUnderPrevious(t *testing.T) {
 	}
 }
 
-// The TUI's Shift-Tab: a level up, after the old parent's subtree.
+// The TUI's Shift-Tab: a level up, after the old parent's subtree, at
+// its priority's place among its new siblings.
 func TestContext_UnnestOneLevel(t *testing.T) {
 	repo := newRepo(t)
 	seed(t, repo, "work",
@@ -296,8 +297,8 @@ func TestContext_UnnestOneLevel(t *testing.T) {
 		"Write p:1",
 		"(A) Other",
 	)
-	ctx := loadCtx(t, repo, "work")
-	moved, err := ctx.UnnestOneLevel("2") // Call, with Ring Ann, under Plan
+	ctx := loadCtx(t, repo, "work")       // (A) Other, Plan, Book, Call, …
+	moved, err := ctx.UnnestOneLevel("3") // Call, with Ring Ann, under Plan
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,42 +309,44 @@ func TestContext_UnnestOneLevel(t *testing.T) {
 		t.Error("the moved task isn't numbered where it is")
 	}
 	wantLines(t, "a level up", rawsOf(t, repo, "work"),
+		"(A) Other",
 		"Plan id:1",
 		"Book p:1 id:2",
 		"Pay p:2",
 		"Call p:1 id:3",
 		"Ring Ann p:3",
 		"Write p:1",
-		"(A) Other",
 	)
 
-	// A subtask of a top-level task: top-level, right after its old
-	// parent's subtree, whatever its priority.
+	// A subtask of a top-level task: top-level, after the top-level
+	// tasks of its priority up to its old parent, so right after its old
+	// parent's subtree here; (A) Other stays first.
 	ctx = loadCtx(t, repo, "work")
-	if _, err := ctx.UnnestOneLevel("1"); err != nil { // Book, with Pay
+	if _, err := ctx.UnnestOneLevel("2"); err != nil { // Book, with Pay
 		t.Fatal(err)
 	}
 	wantLines(t, "to the top level", rawsOf(t, repo, "work"),
+		"(A) Other",
 		"Plan id:1",
 		"Call p:1 id:3",
 		"Ring Ann p:3",
 		"Write p:1",
 		"Book id:2",
 		"Pay p:2",
-		"(A) Other",
 	)
 
 	// Priority order among the new siblings: (A) urgent, under Call,
 	// comes up a level ahead of Call and Write.
 	ctx = loadCtx(t, repo, "work")
-	if err := ctx.AddSubtask("1", mustTask(t, "(A) 2026-01-01 urgent")); err != nil {
+	if err := ctx.AddSubtask("2", mustTask(t, "(A) 2026-01-01 urgent")); err != nil {
 		t.Fatal(err)
 	}
-	ctx = loadCtx(t, repo, "work") // Plan, Call, (A) urgent, Ring Ann, …
-	if _, err := ctx.UnnestOneLevel("2"); err != nil {
+	ctx = loadCtx(t, repo, "work") // (A) Other, Plan, Call, (A) urgent, Ring Ann, …
+	if _, err := ctx.UnnestOneLevel("3"); err != nil {
 		t.Fatal(err)
 	}
 	wantLines(t, "in priority order", rawsOf(t, repo, "work"),
+		"(A) Other",
 		"Plan id:1",
 		"(A) 2026-01-01 urgent p:1",
 		"Call p:1 id:3",
@@ -351,7 +354,23 @@ func TestContext_UnnestOneLevel(t *testing.T) {
 		"Write p:1",
 		"Book id:2",
 		"Pay p:2",
+	)
+
+	// And at the top level: (A) urgent goes up ahead of Plan, after
+	// (A) Other, which came before it.
+	ctx = loadCtx(t, repo, "work")
+	if _, err := ctx.UnnestOneLevel("2"); err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, "to the top level, in priority order", rawsOf(t, repo, "work"),
 		"(A) Other",
+		"(A) 2026-01-01 urgent",
+		"Plan id:1",
+		"Call p:1 id:3",
+		"Ring Ann p:3",
+		"Write p:1",
+		"Book id:2",
+		"Pay p:2",
 	)
 
 	ctx = loadCtx(t, repo, "work")

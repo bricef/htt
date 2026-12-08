@@ -332,16 +332,25 @@ func TestArranging_Properties(t *testing.T) {
 			}
 		}
 		if newParent == nil && op != "add" {
-			// At the top level: right after the subtree it was in.
+			// At the top level: at its priority's place among the
+			// top-level tasks, after those of its priority up to the one
+			// it was under (anchor) and before the rest of them.
 			anchor := n
 			for op == "unnest" && anchor.Parent != nil || op == "level" && anchor == n {
 				anchor = anchor.Parent
 			}
 			if anchor != nil && anchor != n {
-				sub := newTree.Nodes[slices.Index(after, anchor.Task)].Subtree()
-				last := sub[len(sub)-1].Task
-				if pos := slices.Index(after, moved); pos == 0 || after[pos-1] != last {
-					fail("%q isn't right after %q's subtree", moved.Raw, anchor.Task.Raw)
+				roots := newTree.Roots
+				k := slices.IndexFunc(roots, func(r *Node) bool { return r.Task == moved })
+				for j, r := range roots {
+					if r.Task == moved {
+						continue
+					}
+					c := comparePriority(r.Task.Priority, moved.Priority)
+					ahead := c < 0 || c == 0 && slices.Index(before, r.Task) <= slices.Index(before, anchor.Task)
+					if ahead != (j < k) {
+						fail("%q is at the top level at %d, %q at %d (it was under %q)", moved.Raw, k, r.Task.Raw, j, anchor.Task.Raw)
+					}
 				}
 			}
 		}

@@ -56,7 +56,7 @@ func TestContext_PriorityChangeMovesASubtaskAmongItsSiblings(t *testing.T) {
 		"(C) later",
 	)
 	ctx := currentCtx(t, repo)
-	before, after, err := ctx.SetPriority("2", "A") // call, after (B) book
+	before, after, err := ctx.SetPriority("3", "A") // call, after (C) later, Plan and (B) book
 	if err != nil {
 		t.Fatal(err)
 	}

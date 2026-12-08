@@ -57,6 +57,11 @@ var add = &cobra.Command{
 	Short:   "Add an item to the current tasklist",
 	Long: `Add an item to the current tasklist.
 
+The list is kept in priority order, (A) first, then (B) and (C), then
+tasks without a priority, tasks of a priority in the order they were
+added: a new task goes after the tasks of its priority, so the numbers
+below it shift by one.
+
 The --due flag accepts an absolute date (YYYY-MM-DD) or a natural-
 language phrase ("Friday", "tomorrow", "in two weeks", "next Monday").
 The phrase is resolved to a date and stored as a due: annotation on
@@ -598,7 +603,8 @@ var unnest = &cobra.Command{
 	Use:   "unnest <item index>",
 	Short: "Make a subtask a top-level task, with its own subtasks",
 	Long: `Make a subtask a top-level task, with its own subtasks: its p: tags
-go, and it moves to just after the top-level task it was under. Its
+go, and it takes its place among the top-level tasks by priority,
+after the top-level task it was under if they share a priority. Its
 old parent keeps its id:.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -643,8 +649,9 @@ var priUp = &cobra.Command{
 	Aliases: []string{"+"},
 	Short:   "Raise the task's priority one step",
 	Long: `Raise the task's priority one step: a task without a priority gets
-(C), then (B), then (A). A task at (A) stays there. The list is then
-sorted by priority, so task numbers can change.
+(C), then (B), then (A). A task at (A) stays there. The list is kept
+in priority order, so the task moves to its place, and task numbers
+can change.
 
 + is short for up: htt todo + 3.`,
 	Args: cobra.ExactArgs(1),
@@ -676,8 +683,8 @@ var priDown = &cobra.Command{
 	Short:   "Lower the task's priority one step",
 	Long: `Lower the task's priority one step: (A) becomes (B), then (C), and
 lowering (C) takes the priority away. A task without a priority stays
-without. The list is then sorted by priority, so task numbers can
-change.
+without. The list is kept in priority order, so the task moves to its
+place, and task numbers can change.
 
 - is short for down: htt todo - 3.`,
 	Args: cobra.ExactArgs(1),

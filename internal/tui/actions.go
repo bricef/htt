@@ -23,8 +23,8 @@ var errUnavailable = errors.New("not available here")
 var errNoTaskSelected = fmt.Errorf("%w: no task selected", errUnavailable)
 
 // indexOf finds a task in the context by its text, for following a task
-// that a change has moved (a priority change re-sorts the context); -1
-// when it isn't there.
+// that a change has moved (a task whose priority changed moves to its
+// place in the list); -1 when it isn't there.
 func indexOf(ctx *domain.Context, task *domain.Task) int {
 	return slices.IndexFunc(ctx.Tasks, func(t *domain.Task) bool { return t.Raw == task.Raw })
 }
@@ -308,10 +308,14 @@ type editorFinishedMsg struct {
 
 // editorFinished reloads the edited context and reports how the editor
 // session went. The file is reloaded even after an editor error: the
-// editor may have written it anyway, and the view must match disk. A
+// editor may have written it anyway, and the view must match disk. The
+// list, in the order htt keeps it in, shows the cursor on the task it
+// was on, found by its text (shownAt), or on its row when the editor
+// changed or removed that task, as a reload by the watch does. A
 // failed reload still quits, as other actions do; staying open on a
 // stale context would let the next keypress save over the edits.
 func editorFinished(m model, msg editorFinishedMsg) (tea.Model, tea.Cmd) {
+	it, wasOn := m.selectedTask()
 	var exitErr *exec.ExitError
 	switch {
 	case msg.err == nil:
@@ -326,7 +330,11 @@ func editorFinished(m model, msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 		m.logger.Error("reload after editing failed", "err", err)
 		return m, tea.Quit
 	}
-	m.showTasks(-1)
+	at := -1
+	if wasOn {
+		at = shownAt(m.context.Tasks, it.index, it.task.Raw)
+	}
+	m.showTasks(at)
 	return m, tea.ClearScreen
 }
 

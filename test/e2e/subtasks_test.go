@@ -99,9 +99,10 @@ func TestSubtasks_MoveTakesTheSubtree(t *testing.T) {
 	assertEqual(t, "move with a clash: stdout", r.stdout,
 		"Moved (A) Plan the launch +work id:3 from todo to work.\nMoved Write the announcement p:3 +work from todo to work.\n")
 	assertEqual(t, "todo.txt", e.readData("todo.txt"), "Pack the van\n")
+	// (A) Plan, with its subtask, first there, by its priority.
 	assertEqual(t, "work.txt", e.readData("work.txt"),
-		"Quarterly review id:1\nslides p:1\nBook the venue id:2\nCall three venues p:2\n"+
-			"(A) Plan the launch +work id:3\nWrite the announcement p:3 +work\n")
+		"(A) Plan the launch +work id:3\nWrite the announcement p:3 +work\n"+
+			"Quarterly review id:1\nslides p:1\nBook the venue id:2\nCall three venues p:2\n")
 }
 
 // "my list" names my_list's file: moving there is moving to the current

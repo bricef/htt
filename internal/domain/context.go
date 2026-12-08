@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 
 	"github.com/bricef/htt/internal/vars"
@@ -11,8 +10,8 @@ import (
 
 // Context is a named bundle of Tasks plus the Repository they came from.
 // The repo is the seam through which persistent methods (added in Step 3:
-// AddTask, Complete, etc.) save changes back. Pure methods (Search, Sort,
-// GetTaskById, …) never touch it, so tests for those can construct
+// AddTask, Complete, etc.) save changes back. Pure methods (Search,
+// Arrange, GetTaskById, …) never touch it, so tests for those can construct
 // Contexts via &Context{Name: ..., Tasks: ...} struct literals.
 type Context struct {
 	Name  string
@@ -45,15 +44,6 @@ func NewContext(repo Repository, name string) *Context {
 
 func (c *Context) Equals(other *Context) bool {
 	return c.Name == other.Name
-}
-
-// Sort orders the tasks by priority, (A) first, then (B) and on, then
-// no priority, keeping tasks of the same priority in their order.
-func (c *Context) Sort() *Context {
-	slices.SortStableFunc(c.Tasks, func(a, b *Task) int {
-		return comparePriority(a.Priority, b.Priority)
-	})
-	return c
 }
 
 func (c *Context) GetTaskById(index int) (*Task, error) {

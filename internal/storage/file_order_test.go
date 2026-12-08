@@ -158,12 +158,36 @@ func TestFileRepository_OrderKeepsEveryLine(t *testing.T) {
 		if string(added) != string(before)+"2026-02-01 one more\n" {
 			t.Fatalf("adding a task to\n  %q\nwrote\n  %q", before, added)
 		}
+
+		// A task added with a priority lands before the first top-level
+		// task of a lower priority, after the subtrees of the others;
+		// nothing else moves.
+		ordered := readLines(t, path)
+		tasks := make([]*domain.Task, len(ordered))
+		for i, l := range ordered {
+			tasks[i] = mustTask(t, l)
+		}
+		tree := domain.NewTree(tasks, nil)
+		at := len(ordered)
+		for i, task := range tasks {
+			if tree.Nodes[i].Parent == nil && (task.Priority == "" || task.Priority > "B") {
+				at = i
+				break
+			}
+		}
+		if err := again.AddTask(mustTask(t, "(B) 2026-02-01 another")); err != nil {
+			t.Fatal(err)
+		}
+		want := slices.Insert(slices.Clone(ordered), at, "(B) 2026-02-01 another")
+		if got := readLines(t, path); !slices.Equal(got, want) {
+			t.Fatalf("adding (B) to\n  %q\nwrote\n  %q\nwant\n  %q", ordered, got, want)
+		}
 	}
 }
 
-// A file htt wrote in order before subtasks, or one with subtasks
-// already in order, comes back unchanged whatever the command does
-// elsewhere in it.
+// A file already in order (every level by priority, each subtree below
+// its parent) comes back unchanged whatever the command does elsewhere
+// in it.
 func TestFileRepository_AFileInOrderIsWrittenBackUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	repo := NewFileRepository(dir, dir)
@@ -172,8 +196,8 @@ func TestFileRepository_AFileInOrderIsWrittenBackUnchanged(t *testing.T) {
 		"(B) Book the venue  p:1 id:2", // two spaces: htt rewrites only lines it changes
 		"Call three venues p:2",
 		"Write the announcement p:1 +work",
-		"x 2026-01-03 2026-01-01 an old one, done in the file",
 		"(C) unrelated due:friday",
+		"x 2026-01-03 2026-01-01 an old one, done in the file",
 		"orphan p:9",
 	}
 	writeLines(t, repo.ContextPath("work"), lines)

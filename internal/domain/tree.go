@@ -40,8 +40,8 @@ type LinkProblem struct {
 }
 
 // Tree is a context's tasks as a tree. Every task is in it once:
-// Nodes holds them by index, Roots the top-level ones in the order
-// they came.
+// Nodes holds them by index, Roots the top-level ones in tree order: by
+// priority, then in the order they came.
 type Tree struct {
 	Roots    []*Node
 	Nodes    []*Node
@@ -87,9 +87,9 @@ func (t *Task) annotationValues(key string) []string {
 // top level without a problem. A p: that names nothing else, a loop,
 // a parent id on several tasks and several p: on a task are problems
 // (see LinkProblem); every task they affect is at the top level but
-// for several p:, which leaves the task under its first parent. A
-// task's subtasks are in priority order, (A) to (Z) then none, ties in
-// the order they came; top-level tasks stay in the order they came.
+// for several p:, which leaves the task under its first parent. Every
+// level is in priority order, the top-level tasks as each task's
+// subtasks: (A) to (Z), then none, ties in the order they came.
 func NewTree(tasks []*Task, doneIDs map[string]bool) *Tree {
 	tree := &Tree{Nodes: make([]*Node, len(tasks))}
 	for i, t := range tasks {
@@ -186,10 +186,12 @@ func NewTree(tasks []*Task, doneIDs map[string]bool) *Tree {
 		n.Parent = p
 		p.Children = append(p.Children, n)
 	}
+	byPriority := func(a, b *Node) int {
+		return comparePriority(a.Task.Priority, b.Task.Priority)
+	}
+	slices.SortStableFunc(tree.Roots, byPriority)
 	for _, n := range tree.Nodes {
-		slices.SortStableFunc(n.Children, func(a, b *Node) int {
-			return comparePriority(a.Task.Priority, b.Task.Priority)
-		})
+		slices.SortStableFunc(n.Children, byPriority)
 	}
 	for _, n := range tree.Order() {
 		if n.Parent != nil {
@@ -264,12 +266,14 @@ func (c *Context) IsTree() bool {
 	return c.Name != DoneContextName && c.Name != ArchiveContextName
 }
 
-// Arrange puts the context's tasks in tree order (NewTree's Order) and
-// numbers them in it (Task.Line), so the tree reads top to bottom in
-// number order. It only moves tasks: no line is read back, rebuilt or
-// dropped, and a list already in order stays as it is. Repositories
-// arrange a context as they load it; Context.save arranges it before
-// every write. The done file and the archive are only numbered.
+// Arrange puts the context's tasks in tree order (NewTree's Order):
+// every level by priority, ties in the order they came, each subtree
+// right below its parent. It numbers them in it (Task.Line), so the
+// tree reads top to bottom in number order. It only moves tasks: no
+// line is read back, rebuilt or dropped, and a list already in order
+// stays as it is. Repositories arrange a context as they load it;
+// Context.save arranges it before every write. The done file and the
+// archive are only numbered, in the order they were written.
 func (c *Context) Arrange() {
 	if c.IsTree() {
 		order := NewTree(c.Tasks, nil).Order()

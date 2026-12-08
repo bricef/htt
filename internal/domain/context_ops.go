@@ -536,7 +536,7 @@ func (c *Context) DecreasePriority(strID string) (*Task, *Task, error) {
 	return c.priorityTransform(strID, func(t *Task) *Task { return t.decreasePriority() })
 }
 
-// priorityTransform centralises the snapshot-mutate-sort-save pattern
+// priorityTransform centralises the snapshot-mutate-save pattern
 // shared by SetPriority / IncreasePriority / DecreasePriority.
 //
 // Snapshot must happen before transform: the Task mutators
@@ -544,11 +544,9 @@ func (c *Context) DecreasePriority(strID string) (*Task, *Task, error) {
 // receiver in place and return the same pointer, so without a
 // pre-snapshot a "Before:" view would render the post-mutation state.
 //
-// Sort must happen before Save: priority is a sort key, and the
-// on-disk file is the source of truth on the next reload (which both
-// CLI re-invocations and the TUI's refresh path use). Sorting only the
-// in-memory copy after Save would let the displayed order desync from
-// the disk order on the next refresh.
+// Saving arranges the context (save, Arrange), which puts the task at
+// its new priority's place, so the file holds the order the next load
+// shows. The done file and the archive keep their order.
 func (c *Context) priorityTransform(strID string, transform func(*Task) *Task) (*Task, *Task, error) {
 	var snapshot, mutated *Task
 	err := c.transact(func() error {
@@ -560,7 +558,6 @@ func (c *Context) priorityTransform(strID string, transform func(*Task) *Task) (
 			return fmt.Errorf("snapshot task: %w", err)
 		}
 		mutated = transform(target)
-		c.Sort()
 		return c.save()
 	})
 	if err != nil {
@@ -570,9 +567,9 @@ func (c *Context) priorityTransform(strID string, transform func(*Task) *Task) (
 }
 
 // save saves the context through its repository, arranged first
-// (Arrange): when htt writes a context file, every subtree is directly
-// below its parent. Every persistent method saves through it, within
-// its transaction.
+// (Arrange): when htt writes a context file, every level is in
+// priority order and every subtree is directly below its parent. Every
+// persistent method saves through it, within its transaction.
 func (c *Context) save() error {
 	c.Arrange()
 	c.doneIDs = nil // a completion may have added to them

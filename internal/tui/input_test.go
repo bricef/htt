@@ -362,10 +362,10 @@ func TestAdd_ResolvesDueAndShowsThePreview(t *testing.T) {
 		t.Errorf("the preview should show the line as it will be saved:\n%s", view)
 	}
 	m = send(t, m, enter)
-	if got := stored(t, repo, "todo"); !slices.Equal(got, []string{"a", "(A) 2026-05-16 call +mum due:2026-05-22"}) {
-		t.Errorf("todo = %q, want the previewed line", got)
+	if got := stored(t, repo, "todo"); !slices.Equal(got, []string{"(A) 2026-05-16 call +mum due:2026-05-22", "a"}) {
+		t.Errorf("todo = %q, want the previewed line, first by its priority", got)
 	}
-	if it, _ := m.selectedTask(); it.index != 1 || m.input != inputClosed {
+	if it, _ := m.selectedTask(); it.index != 0 || m.input != inputClosed {
 		t.Errorf("the new task should be selected and the input closed (on %d, input %v)", it.index, m.input)
 	}
 }

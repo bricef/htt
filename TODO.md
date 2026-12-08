@@ -76,6 +76,19 @@ Each confirmed against `main` on 2026-11-23.
 
 ## Done
 
+- [x] Every list in priority order (2026-12-08): the top-level tasks
+      are ordered as subtasks already were, `(A)` first, then `(B)`
+      and on, then tasks without a priority, ties in the order they
+      came, each subtree under its parent. A task added with a
+      priority goes to its place at once, and every listing (`show`,
+      `search`, `status`, the REPL, the TUI) and every task number
+      follows the order, a file left out of order by an editor
+      included, which htt then writes in order. Only a priority change
+      used to sort the top level (`Context.Sort`, now gone); the done
+      list and the archive keep their order, a priority change there
+      included. The TUI's cursor follows the task an action moves,
+      after `f` too. See
+      `docs/plans/complete/2026-12-08-priority-order.md`
 - [x] Moving a task into done completes it (2026-12-07): for an open
       task, `htt todo move N done` is `htt todo do N` (the same files
       and output, the question about open subtasks, `--leave-subtasks`

@@ -415,8 +415,8 @@ func TestTree_PriorityKeysFollowTheTask(t *testing.T) {
 	// A subtask raised above its parent's priority stays under it, the
 	// numbers still in order down the tree, and actions still act on
 	// the task they're shown with.
-	m, repo := seedTreeModel(t, "Plan id:1", "Book p:1", "(B) Other")
-	m = selectRow(t, m, 1)
+	m, repo := seedTreeModel(t, "Plan id:1", "Book p:1", "(B) Other") // (B) Other, Plan, Book
+	m = selectRow(t, m, 2)
 	m = press(t, m, "+")
 	wantRows(t, "Book raised above Plan", m,
 		"     0 (B) Other",

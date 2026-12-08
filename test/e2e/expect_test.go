@@ -19,8 +19,9 @@ import (
 // before it did to the numbers.
 
 // expectTodo is a list in which every command below has its task:
-// charlie with a priority, delta with a subtask, echo.
-const expectTodo = "alpha\nbravo\n(C) charlie\ndelta id:1\necho p:1\n"
+// charlie with a priority, delta with a subtask, echo. It's in priority
+// order, so its numbers are its lines'.
+const expectTodo = "(A) alpha\n(B) bravo\n(C) charlie\ndelta id:1\necho p:1\n"
 
 // TestExpect_EveryCommandFollowsItsTask: another htt completes alpha
 // first, so every task below it moves up one. Each command, given the
@@ -33,24 +34,24 @@ func TestExpect_EveryCommandFollowsItsTask(t *testing.T) {
 		todo string            // todo.txt afterwards
 		also map[string]string // another file afterwards: what it holds
 	}{
-		{[]string{"todo", "do", "2", "--expect", "(C) charlie"}, "bravo\ndelta id:1\necho p:1\n",
+		{[]string{"todo", "do", "2", "--expect", "(C) charlie"}, "(B) bravo\ndelta id:1\necho p:1\n",
 			map[string]string{"done.txt": "charlie context:todo"}},
-		{[]string{"todo", "x", "--expect=(C) charlie", "2"}, "bravo\ndelta id:1\necho p:1\n",
+		{[]string{"todo", "x", "--expect=(C) charlie", "2"}, "(B) bravo\ndelta id:1\necho p:1\n",
 			map[string]string{"done.txt": "charlie context:todo"}},
-		{[]string{"todo", "delete", "2", "--expect", "(C) charlie"}, "bravo\ndelta id:1\necho p:1\n",
+		{[]string{"todo", "delete", "2", "--expect", "(C) charlie"}, "(B) bravo\ndelta id:1\necho p:1\n",
 			map[string]string{"archive.txt": "(C) charlie archived-from:todo"}},
-		{[]string{"todo", "priority", "2", "A", "--expect", "(C) charlie"}, "(A) charlie\nbravo\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "up", "2", "--expect", "(C) charlie"}, "(B) charlie\nbravo\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "+", "2", "--expect", "(C) charlie"}, "(B) charlie\nbravo\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "down", "2", "--expect", "(C) charlie"}, "bravo\ncharlie\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "-", "2", "--expect", "(C) charlie"}, "bravo\ncharlie\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "replace", "2", "--expect", "(C) charlie", "charlie", "replaced"}, "bravo\ncharlie replaced\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "move", "2", "work", "--expect", "(C) charlie"}, "bravo\ndelta id:1\necho p:1\n",
+		{[]string{"todo", "priority", "2", "A", "--expect", "(C) charlie"}, "(A) charlie\n(B) bravo\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "up", "2", "--expect", "(C) charlie"}, "(B) bravo\n(B) charlie\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "+", "2", "--expect", "(C) charlie"}, "(B) bravo\n(B) charlie\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "down", "2", "--expect", "(C) charlie"}, "(B) bravo\ncharlie\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "-", "2", "--expect", "(C) charlie"}, "(B) bravo\ncharlie\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "replace", "2", "--expect", "(C) charlie", "charlie", "replaced"}, "(B) bravo\ncharlie replaced\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "move", "2", "work", "--expect", "(C) charlie"}, "(B) bravo\ndelta id:1\necho p:1\n",
 			map[string]string{"work.txt": "(C) charlie\n"}},
-		{[]string{"todo", "nest", "2", "1", "--expect", "(C) charlie", "--expect-parent", "bravo"}, "bravo id:2\n(C) charlie p:2\ndelta id:1\necho p:1\n", nil},
-		{[]string{"todo", "unnest", "4", "--expect", "echo p:1"}, "bravo\n(C) charlie\ndelta id:1\necho\n", nil},
-		{[]string{"todo", "add", "--under", "3", "--expect-parent", "delta id:1", "foxtrot"}, "bravo\n(C) charlie\ndelta id:1\necho p:1\n" + d + " foxtrot p:1\n", nil},
-		{[]string{"workon", "2", "--expect", "(C) charlie"}, "bravo\n(C) charlie\ndelta id:1\necho p:1\n",
+		{[]string{"todo", "nest", "2", "1", "--expect", "(C) charlie", "--expect-parent", "(B) bravo"}, "(B) bravo id:2\n(C) charlie p:2\ndelta id:1\necho p:1\n", nil},
+		{[]string{"todo", "unnest", "4", "--expect", "echo p:1"}, "(B) bravo\n(C) charlie\ndelta id:1\necho\n", nil},
+		{[]string{"todo", "add", "--under", "3", "--expect-parent", "delta id:1", "foxtrot"}, "(B) bravo\n(C) charlie\ndelta id:1\necho p:1\n" + d + " foxtrot p:1\n", nil},
+		{[]string{"workon", "2", "--expect", "(C) charlie"}, "(B) bravo\n(C) charlie\ndelta id:1\necho p:1\n",
 			map[string]string{filepath.Join("timelogs", d+".log"): "(C) charlie ts:"}},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
@@ -79,7 +80,7 @@ func TestExpect_EditOpensTheTaskFound(t *testing.T) {
 	e.extraEnv = []string{"EDITOR=" + script, "VISUAL=", "TMPDIR=" + t.TempDir()}
 	e.mustRun("todo", "do", "0")
 	r := e.mustRun("todo", "edit", "2", "--expect", "(C) charlie")
-	assertEqual(t, "todo.txt", e.readData("todo.txt"), "bravo\ncharlie EDITED\ndelta id:1\necho p:1\n")
+	assertEqual(t, "todo.txt", e.readData("todo.txt"), "(B) bravo\ncharlie EDITED\ndelta id:1\necho p:1\n")
 	assertContains(t, "stdout", r.stdout, "Before: (C) charlie\n")
 }
 

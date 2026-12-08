@@ -62,9 +62,9 @@ func TestNewTree(t *testing.T) {
 				"    Call three venues p:2\n",
 		},
 		{
-			name:  "no subtasks: the list as it is",
+			name:  "no subtasks: by priority, ties as they came",
 			lines: []string{"b", "(A) a", "c"},
-			want:  "b\n(A) a\nc\n",
+			want:  "(A) a\nb\nc\n",
 		},
 		{
 			name: "subtasks before their parent, as topydo can leave them",
@@ -82,7 +82,7 @@ func TestNewTree(t *testing.T) {
 				"    Call three venues p:2\n",
 		},
 		{
-			name: "subtasks in priority order, ties as they were; the top level unsorted",
+			name: "every level in priority order, ties as they were",
 			lines: []string{
 				"(C) top c",
 				"parent id:1",
@@ -94,15 +94,15 @@ func TestNewTree(t *testing.T) {
 				"(Z) z p:1",
 				"(A) top a",
 			},
-			want: "(C) top c\n" +
+			want: "(A) top a\n" +
+				"(C) top c\n" +
 				"parent id:1\n" +
 				"  (A) a p:1\n" +
 				"  (B) b one p:1\n" +
 				"  (B) b two p:1\n" +
 				"  (Z) z p:1\n" +
 				"  none one p:1\n" +
-				"  none two p:1\n" +
-				"(A) top a\n",
+				"  none two p:1\n",
 		},
 		{
 			name: "a done task in the file is in the tree like any other",

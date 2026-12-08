@@ -1,7 +1,123 @@
 # Every list in priority order
 
 **Date:** 2026-12-08
-**Status:** In progress
+**Status:** Complete (2026-12-08)
+
+## Outcome
+
+Built as planned on `fix/priority-order`: the plan; the top level in
+priority order (`NewTree` sorts `tree.Roots` with the children's
+comparator, so `Arrange` orders it on every load and save); `Context.Sort`
+gone from `priorityTransform` and deleted; the TUI's `f` following its
+task; the docs. Brice's case, before and after:
+
+```
+$ htt todo add '(C) write the report'
+$ htt todo add 'call the bank'
+$ htt todo add '(A) pay the rent'
+$ htt todo add '(C) book the dentist'
+$ htt todo show                       # before
+
+  0 (C) 2026-12-08 write the report
+  1 2026-12-08 call the bank
+  2 (A) 2026-12-08 pay the rent
+  3 (C) 2026-12-08 book the dentist
+
+(todo): 4 tasks
+$ htt todo show                       # after, and todo.txt in this order
+
+  0 (A) 2026-12-08 pay the rent
+  1 (C) 2026-12-08 write the report
+  2 (C) 2026-12-08 book the dentist
+  3 2026-12-08 call the bank
+
+(todo): 4 tasks
+$ htt todo priority 1 A               # after: write the report joins the (A)s, after pay the rent
+$ htt todo show
+
+  0 (A) 2026-12-08 pay the rent
+  1 (A) 2026-12-08 write the report
+  2 (C) 2026-12-08 book the dentist
+  3 2026-12-08 call the bank
+
+(todo): 4 tasks
+```
+
+Before, `htt todo priority 1 A` (then `call the bank`) sorted the
+whole file, and `call the bank` went ahead of `pay the rent`, having
+come earlier in the file. In the done file a priority change used to
+sort it too (`priority --context done 0 B` put `x (A) … a` first); now
+only the line changes.
+
+Beyond the plan, or differing from it:
+
+- **The TUI needed code for `f` only.** A task added (`n`, `a`) is
+  selected at its index in the list the save arranged; `+`, `-` and
+  `e` find their task by its line; the watch too. `editorFinished` put
+  the cursor back on its row; it now finds the task selected before by
+  its line (`shownAt`), as the watch does, or stays on the row when the
+  editor changed that task.
+- **The help** of `add` (the list is kept in priority order, so an
+  add can shift the numbers below), `show` (its order), `unnest`
+  (where the task lands), `up` and `down` (was: "the list is then
+  sorted by priority") says so; and the README's feature list.
+- **GETTING-STARTED's filtered-view example** numbered an `(A)` task
+  4 after an unprioritised task 1, which the order makes impossible;
+  it's 0 now, and the overdue view still shows numbers out of order.
+  The `has-tag:home` view showed a task 5 in a list of 5 tasks, a
+  slip from before; it's 4.
+- **`TestPriorityOrder_TheGuideAndTheHelpSaySo`** checks the agent
+  guide says the order and that an add or a priority change renumbers,
+  and that `add`'s, `up`'s and `down`'s help say the order.
+- **Ties under a priority change** are as in 1.0's flat sort: a task
+  raised goes after the tasks of its new priority that came before it,
+  so last of them, and a task lowered goes first of its new priority.
+
+The tests were written first and seen failing, as each commit says.
+Existing tests that assumed the top level keeps its order, 14, were
+updated to the rule, none of them about order: fixtures put in
+priority order (the `--expect` table's, shared by two tests; the
+storage contract's round trip; `AFileInOrderIsWrittenBackUnchanged`),
+expected orders and numbers (`TestNewTree`'s two top-level cases,
+`IncreasePriority_PersistsSortedOrder`,
+`PriorityChangeMovesASubtaskAmongItsSiblings`, `UnnestOneLevel`, the
+TUI's `TestAdd_ResolvesDueAndShowsThePreview`,
+`TestTree_PriorityKeysFollowTheTask`, the search table's
+`has-tag:home`, `MoveTakesTheSubtree`), and the invariants of
+`TestNewTree_Properties` and `TestArranging_Properties`.
+`TestArrange_Properties` and storage's `OrderKeepsEveryLine` gained
+checks. `Context.Sort`'s two tests went with it, covered by
+`Arrange`'s.
+
+**Mutations**, each made by hand and caught:
+
+| Mutation | Caught by |
+| --- | --- |
+| the roots not sorted, `Sort` gone | among others, the add cases (`TestAddTask_LandsAtItsPriority`, `TestPriorityOrder_AddsListTheHighestFirst`, the TUI's `…_AddingSelectsTheNewTaskWhereItLands`), `TestPriorityOrder_PriorityChangesStillReorder`, both `…_PriorityKeysFollowTheTask` |
+| the roots not sorted, `Sort` kept in `priorityTransform` (main's code) | the add cases above, among 25 tests: `TestArrange_TheTopLevelInPriorityOrder`, `TestNewTree`, the property tests, the contract, `…_AnOutsideEditShowsInOrder`, `…_AReloadShowsAFileOutOfOrderInOrder`, the done-file priority tests |
+| `Sort` kept, the roots sorted | `TestPriorityChange_TheDoneFileAndTheArchiveKeepTheirOrder`, `TestPriorityOrder_TheDoneFileAndTheArchiveKeepTheirOrder` |
+| the sort not stable (`SortFunc`), at the top level or every level | `TestArrange_EqualPrioritiesKeepTheirOrder`, `TestPriorityOrder_EqualPrioritiesKeepTheirOrder`, `TestNewTree_Properties`, `TestArrange_Properties`, `TestArranging_Properties`, storage's `OrderKeepsEveryLine` |
+| the done file and the archive arranged as trees | `TestArrange_TheDoneFileAndTheArchiveAsWritten`, `TestArrange_Properties`, the contract, `TestMove_FromTheDoneFile_Properties`, the e2e done-parent tests |
+| the TUI's add selecting where an appended task would be, or not selecting | `…_AddingSelectsTheNewTaskWhereItLands` (`n`, `a`), `TestAdd_ResolvesDueAndShowsThePreview` (the first), `TestTree_NewSubtask`, test/tui's `TestTUI_Subtasks` |
+| `+` not following | `TestPriorityOrder_PriorityKeysFollowTheTask`, `TestTree_PriorityKeysFollowTheTask`, `TestList_PriorityChangeKeepsTheCursorOnTheTask`, two more |
+| `-` not following | `TestPriorityOrder_PriorityKeysFollowTheTask` |
+| `e` not following | `TestPriorityOrder_AnEditFollowsTheTask` |
+| `f` not following (main's code) | `TestPriorityOrder_EditingTheFileFollowsTheTask` |
+| the watch not following | `TestPriorityOrder_AReloadShowsAFileOutOfOrderInOrder`, two `TestWatch_` tests |
+
+**Left for Brice:**
+
+- **A second order within a priority**, a due date say (soonest
+  first), then the order they came. Not built: the order now is the
+  file's, as for subtasks, which keeps a file in order byte for byte
+  and lets an editor's order stand within a priority.
+- **Completed lines in a context** sort by their priority like any
+  other (`x (A) …` among the `(A)`s, `x 2026-…` among those without
+  one). htt moves a task it completes to `done.txt`, so these come
+  from an editor or another tool; they could sort last instead.
+- `show --sort priority` ranks no priority with `(Z)` (its own
+  `priorityRank`), where the list puts it after `(Z)`; moot while htt
+  sets only `A` to `C`.
 
 ## Motivation
 

@@ -7,11 +7,11 @@ import (
 )
 
 // Every list in priority order (docs/design/subtasks.md, "Order in the
-// file"; docs/plans/active/2026-12-08-priority-order.md): at every level,
-// the top level as every parent's subtasks, (A) first, then (B) and on,
-// then tasks without a priority, tasks of the same priority in the
-// order they came; each subtree right below its parent. Every listing
-// and every task number follows it, and htt writes the file so.
+// file"; docs/plans/complete/2026-12-08-priority-order.md): at every
+// level, the top level as every parent's subtasks, (A) first, then (B)
+// and on, then tasks without a priority, tasks of the same priority in
+// the order they came; each subtree right below its parent. Every
+// listing and every task number follows it, and htt writes the file so.
 
 // Brice's case: four adds, the (A) task last, list it first at once,
 // and the file is written in that order. A priority change then moves

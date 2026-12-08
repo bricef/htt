@@ -1,6 +1,6 @@
 # Subtasks
 
-**Status:** Agreed design, 2026-11-23 (Brice), with the TUI's one-level nest and unnest and priority order among subtasks added the same day. Built 2026-11-23, on the `feat/subtasks` branch.
+**Status:** Agreed design, 2026-11-23 (Brice), with the TUI's one-level nest and unnest and priority order among subtasks added the same day. Built 2026-11-23, on the `feat/subtasks` branch. Amended 2026-12-08 (Brice): top-level tasks in priority order too (see "Order in the file").
 
 A task can hold other tasks: its subtasks, which can hold their own.
 This document says how htt records them in todo.txt files and how they
@@ -80,7 +80,18 @@ it.
   `(B)` and on, then those without a priority. Subtasks with the same
   priority keep their order. Changing a subtask's priority moves it
   among its siblings.
-- **Top-level tasks keep their order** as it was.
+- **Top-level tasks are in priority order too,** by the same rule:
+  `(A)` first, then `(B)` and on, then those without a priority, tasks
+  with the same priority in their order, each with its subtree. Adding
+  a task with a priority, or changing a task's priority, puts it in its
+  place. A file left out of order (by an editor, by another tool) lists
+  in that order, numbered so, and is written so the next time htt
+  changes it. The done file and the archive aren't trees: they keep
+  the order their tasks were written in.
+
+  *Changed 2026-12-08 (Brice):* top-level tasks kept their order as it
+  was, and only a priority change sorted them. Brice: "I expect the
+  todo lists to be automatically ordered."
 
 - **No loss:** this reordering never drops or changes a line. A file
   already in that order is written back unchanged.
@@ -113,7 +124,9 @@ key for each:
   the status line says why.
 - **Unnest one level:** the selected task becomes a sibling of its
   parent, with its subtree. A subtask of a top-level task becomes a
-  top-level task, placed right after its old parent's subtree. On a
+  top-level task, among the top-level tasks of its priority: after
+  those up to its old parent, before those after it (so right after
+  its old parent's subtree when they share a priority). On a
   top-level task, nothing changes, and the status line says why.
 
 Wherever a task lands, it takes its place among its new siblings in

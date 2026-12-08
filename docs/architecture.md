@@ -83,7 +83,7 @@ and forces the discussion before the dependency lands.
 
 A named bundle of `Task`s. The repo is injected at construction (the
 `repo` field is private) and is the seam through which persistent
-methods save changes back. Pure methods (`Search`, `Sort`,
+methods save changes back. Pure methods (`Search`, `Arrange`,
 `GetTaskById`, …) never touch the repo, so tests for those can
 construct `Context`s via struct literals.
 
@@ -205,8 +205,9 @@ topydo matches them.
 
 `NewTree(tasks, doneIDs)` (`tree.go`) reads a context's tasks as a
 tree of `Node`s: a task's parent is the one task holding the id its
-first `p:` names. A parent's subtasks are in priority order (`(A)` to
-`(Z)`, then none; stable), top-level tasks in the order they came.
+first `p:` names. Every level is in priority order (`(A)` to `(Z)`,
+then none; stable), the top-level tasks (`Tree.Roots`) as each
+parent's subtasks (`Node.Children`), sorted by one comparator.
 The broken links the design lists are `LinkProblem`s (a task index and
 a message), each affected task at the top level: a `p:` naming no task
 (nor a done id), every task of a loop, an id on several tasks (the
@@ -235,10 +236,14 @@ it only moves pointers, never rewrites a line. It runs on every write
 every load (`FileRepository.Context` and `MemoryRepository.Context`
 call it), so a task's number is its place in the tree even in a file
 another tool left out of order, and the tree reads top to bottom in
-number order. `FileLine` stays the line in the file, for warnings. A
-priority change still sorts the context by priority (`Sort`, now
-stable) before the write, as in 1.0, so top-level tasks sort as they
-did; arranging then puts each subtask among its siblings.
+number order. `FileLine` stays the line in the file, for warnings.
+This is the list's one order: a priority change (`priorityTransform`)
+saves, and saving arranges, so the task goes to its new place; there
+is no other sort (`Context.Sort`, a flat sort a priority change made
+before subtasks, went on 2026-12-08, when the top level joined the
+rule; see `docs/plans/complete/2026-12-08-priority-order.md`). The
+done file and the archive, not trees, are only numbered, so a priority
+change there leaves their order.
 
 **Operations** (`subtasks.go`) each refuse, changing nothing, with an
 error the CLI and TUI word: `ErrNotATree` (done file, archive),
@@ -253,9 +258,9 @@ subtree to just after the new parent's subtree (last among its
 priority). The others needn't move anything, the list being in tree
 order: under `NestUnderPrevious` the task already follows the subtree
 of the task above it, and a task that `Unnest` or `UnnestOneLevel`
-takes out of a subtree already sits right after it, where arranging,
-which keeps the order of the top level and of siblings of a priority,
-leaves it.
+takes out of a subtree already sits right after it, from where
+arranging, which keeps the order of siblings of a priority, takes it
+to its priority's place among its new siblings.
 `Move` takes the subtree (refused to the same context, names compared
 as files are named, `ContextFileName`), and into a context file
 `fitInto` removes the moved task's `p:` and renumbers the subtree's
@@ -745,8 +750,13 @@ a line runs).
   take that index from `selectedTask()`, never the row on screen,
   because a search changes which row a task is on. `showTasks` reloads
   the items, re-applies an active search synchronously and can select
-  a task by index (how a priority change keeps the cursor on its
-  task). The list owns moving, paging and the search box (`listOwns`);
+  a task by index: how an action that moves a task in the list keeps
+  the cursor on it, the list being in priority order. A task added is
+  selected at its index in the list the save arranged; `+`, `-` and an
+  edit find their task by its line (`indexOf`); the editor's reload
+  (`editorFinished`) and the watch's (`reloadShown`) find the task
+  selected before by its line (`shownAt`), or leave the cursor on its
+  row. The list owns moving, paging and the search box (`listOwns`);
   its default keys that clash with htt's (`h`, `l`, `f`, `d`, `q`,
   `?`) are taken back in `listKeys`. Every message that isn't a key
   htt handles goes to the list, including the asynchronous search

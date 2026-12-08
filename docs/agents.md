@@ -23,8 +23,11 @@ x (A) 2026-12-05 2026-12-01 call the bank +money @phone due:2026-12-10 context:w
 and a task with none ranks below `C`. Dates are `YYYY-MM-DD`: a done
 task's completion date, then the creation date. `+project`, `@context`
 and `#tag` are tags; a `key:value` word is an annotation. A parent
-task has `id:N` and each of its subtasks `p:N`; htt keeps subtasks
-right below their parent.
+task has `id:N` and each of its subtasks `p:N`. htt keeps each list in
+priority order, `(A)` first, tasks without a priority last, tasks of a
+priority in the order they came, and subtasks right below their
+parent, ordered among themselves the same way; `done` and `archive`
+keep the order their tasks arrived in.
 
 ## Reading
 
@@ -56,15 +59,18 @@ is the one meant.
   switches the user's context (and makes one if it's new). A name that
   isn't a context's is an error.
 - **Always give `--expect LINE` with a task number**: the task's whole
-  line as the listing showed it. Numbers shift after most changes;
-  with `--expect`, htt finds the task by its line, or refuses, changing
-  nothing. So the changes planned from one listing can use its numbers
-  and lines, with one exception: a change rewrites the line of the
-  task it changes (`priority`, `up` and `down` its priority; `nest`
-  adds `p:` to the task and `id:` to the parent; `add --under` adds
-  `id:` to the parent; `unnest` drops `p:`). For a second change to
-  the same task or parent, use the line htt printed after the first
-  (`After:`, `Nested:`, `Under:`, `Unnested:`), or list again.
+  line as the listing showed it. Numbers shift after most changes:
+  completing, deleting or moving a task closes its gap, and adding a
+  task with a priority, or changing one, moves it to its place,
+  renumbering the tasks it passes. With `--expect`, htt finds the task
+  by its line, or refuses, changing nothing. So the changes planned
+  from one listing can use its numbers and lines, with one exception:
+  a change rewrites the line of the task it changes (`priority`, `up`
+  and `down` its priority; `nest` adds `p:` to the task and `id:` to
+  the parent; `add --under` adds `id:` to the parent; `unnest` drops
+  `p:`). For a second change to the same task or parent, use the line
+  htt printed after the first (`After:`, `Nested:`, `Under:`,
+  `Unnested:`), or list again.
 
 ```
 htt todo add --context work -- '(B) call the bank +money due:2026-12-10'

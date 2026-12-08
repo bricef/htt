@@ -87,8 +87,8 @@ After:  (A) 2026-05-15 submit timesheet
 priority → `C` → `B` → `A`, and back down). `up` stops at `A`; `down`
 takes a `C` task's priority away, and leaves a task without one as it
 is. `+` and `-` are short for them: `htt todo + 1`, `htt todo - 1`.
-Setting the priority re-sorted the file, so `buy milk` is now task
-`1`:
+htt keeps the list in priority order, so setting the priority moved
+`submit timesheet` to the top, and `buy milk` is now task `1`:
 
 ```
 $ htt todo up 1
@@ -102,8 +102,15 @@ $ htt todo
 (todo): 2 tasks
 ```
 
-The file is sorted by priority after each priority change, so
-re-listing shows the most urgent first — and indexes can move.
+Every list is kept in priority order: `(A)` first, then `(B)` and
+`(C)`, then tasks without a priority, tasks of the same priority in
+the order they came. A task added with a priority goes straight to
+its place, after the others of its priority, and a priority change
+moves the task to its new place, so the most urgent tasks are always
+at the top, and task numbers can move. A file you edit by hand lists
+in that order too, and htt writes it so the next time it changes it.
+The `done` list and the archive keep the order their tasks arrived
+in.
 
 A task's first words have fixed meanings in todo.txt: `x` marks it
 done, `(B)` is its priority, and a date is when it was created. If
@@ -409,9 +416,10 @@ instead.
 
 ## Sorting and filtering
 
-`htt todo show` lists tasks in file order, subtasks indented under
-their parents (see [Subtasks](#subtasks)). Two flags turn it into a
-view of the list instead:
+`htt todo show` lists tasks in the list's order, by priority (see
+[Priorities](#priorities)), subtasks indented under their parents (see
+[Subtasks](#subtasks)). Two flags turn it into a view of the list
+instead:
 
 - `--sort` orders by `priority`, `created` or `due`. A `-` prefix
   reverses it, so `--sort -created` puts the newest task first.
@@ -424,15 +432,15 @@ view of the list instead:
 ```
 $ htt todo show --filter overdue --sort due
 
-  4 (A) 2026-05-02 submit timesheet due:2026-05-14
-  1 2026-05-08 review PR for the new auth flow due:2026-05-15
+  1 2026-05-08 review PR for the new auth flow due:2026-05-13
+  0 (A) 2026-05-02 submit timesheet due:2026-05-14
 
 (work): 2 of 5 tasks shown.
 
 $ htt todo show --filter has-tag:home
 
   2 2026-05-10 buy milk @home
-  5 2026-05-12 fix the sink +home
+  4 2026-05-12 fix the sink +home
 
 (work): 2 of 5 tasks shown.
 ```
@@ -442,7 +450,7 @@ $ htt todo show --filter has-tag:home
 
 The number beside each task is still its position in the full list,
 so a sorted view can look out of order. That's deliberate:
-`htt todo do 4` or `htt todo delete 4` acts on the task shown as `4`,
+`htt todo do 1` or `htt todo delete 1` acts on the task shown as `1`,
 whatever order the view is in.
 
 ## Subtasks
@@ -492,15 +500,16 @@ links, as topydo can't: from 1.1 such a task shows under the task
 with that `id:`, or warns that its `p:` names no task, and the next
 change htt makes writes the file in tree order. No line is lost.
 
-**Order in the file.** htt writes every subtree directly below its
-parent, a parent's subtasks in priority order (`(A)` first, those
-without a priority last, ties as they were), top-level tasks as they
-were. So the numbers read the tree top to bottom, and adding a
+**Order in the file.** htt writes every level in priority order, the
+top-level tasks as a parent's subtasks (`(A)` first, those without a
+priority last, ties as they were), and every subtree directly below
+its parent. So the numbers read the tree top to bottom, and adding a
 subtask shifts the numbers below it, as deleting a task does. A file
 edited by hand or by another tool, its lines in any order, shows the
 same way, and is written in this order next time htt changes it;
 no line is lost or changed by the reordering. Changing a subtask's
-priority moves it among its siblings:
+priority moves it among its siblings, and a top-level task's among the
+top-level tasks, each with its subtasks:
 
 ```
 $ htt todo priority 2 B
@@ -519,8 +528,9 @@ $ htt todo show
 
 **Arranging.** `htt todo nest N M` puts task N, with its subtasks,
 under task M (a task can't go under itself or one of its own
-subtasks); `htt todo unnest N` makes it a top-level task again, after
-the top-level task it was under, its subtasks with it:
+subtasks); `htt todo unnest N` makes it a top-level task again, its
+subtasks with it, at its priority's place among the top-level tasks
+(right after the one it was under, when they share a priority):
 
 ```
 $ htt todo nest 4 0
@@ -565,10 +575,10 @@ $ htt todo do 0 --leave-subtasks
 Completed: x (A) 2026-11-23 2026-11-23 Plan the launch +work id:1 context:todo
 $ htt todo show
 
-  0 2026-11-23 Write the announcement +work p:1  (parent done)
-  1 2026-11-23 Pack the van p:1  (parent done)
-  2 (B) 2026-11-23 Book the venue id:2
-  3   2026-11-23 Call three venues p:2
+  0 (B) 2026-11-23 Book the venue id:2
+  1   2026-11-23 Call three venues p:2
+  2 2026-11-23 Write the announcement +work p:1  (parent done)
+  3 2026-11-23 Pack the van p:1  (parent done)
 
 (todo): 4 tasks
 ```
@@ -579,12 +589,13 @@ the same question, and takes the same two flags.
 
 **Moving and deleting.** A subtree goes as one. `htt todo move N
 CONTEXT` takes the task and everything below it, and lists them; the
-task becomes a top-level task there, and any of their ids the other
-context already uses is renumbered there, the links with it. A done
-task moved from the done file back to the context it was completed
-in links up again: its subtasks there are under it once more, and a
-subtask goes back under its parent. A task whose only text is its
-`p:` can't lose it, so `move` and `unnest` refuse it.
+task becomes a top-level task there, at its priority's place, and any
+of their ids the other context already uses is renumbered there, the
+links with it. A done task moved from the done file back to the
+context it was completed in links up again: its subtasks there are
+under it once more, and a subtask goes back under its parent. A task
+whose only text is its `p:` can't lose it, so `move` and `unnest`
+refuse it.
 `htt todo delete N` archives the task and everything below it, and
 lists what it archived.
 
@@ -1196,10 +1207,11 @@ take `--context`, and say why.
 on the task whose line is LINE: task N if it still is, or else the one
 task in the list with that line. Otherwise it changes nothing, and
 says why. Task numbers move after most changes (completing, deleting
-or moving a task closes its gap, and a priority change re-sorts the
-list), so a script that lists the tasks once and then makes several
-changes by their numbers would hit the wrong tasks. With `--expect`,
-every change planned from one listing finds its task:
+or moving a task closes its gap, and adding a task with a priority, or
+changing one, moves it to its place in the list), so a script that
+lists the tasks once and then makes several changes by their numbers
+would hit the wrong tasks. With `--expect`, every change planned from
+one listing finds its task:
 
 ```
 $ htt todo do 1 --context work --expect "2026-05-15 buy milk"
@@ -1367,8 +1379,10 @@ place when you complete, delete or reprioritise a task, and when you
 switch tabs; `Esc` clears it. `Enter` on a search that matches nothing
 clears it.
 
-Changing a task's priority re-sorts the file; the cursor follows the
-task to its new place.
+The list is in priority order (see [Priorities](#priorities)), so a
+task added, or one whose priority you change with `+`, `-` or an edit,
+goes to its place, and the cursor goes with it. After `f`, and when a
+change made elsewhere shows, the cursor stays on the task it was on.
 
 **Subtasks.** The list shows the tree (see [Subtasks](#subtasks)),
 unfolded, each subtask indented under its parent; the `id:` and `p:`
@@ -1391,8 +1405,9 @@ A broken link is mentioned there too, as dates htt can't read are.
 task under the cursor in it, to change any part of the line. As you
 type, the line below shows the task exactly as it will be saved, in
 the list's colours: a new task gets today's date after any priority,
-as `htt todo add` gives it. An edit is saved where the task was, so
-the file keeps its order.
+as `htt todo add` gives it. An edit is saved where the task was,
+unless it changes the task's priority: then the task moves to its
+place, as with `+` and `-`.
 
 - **Due dates in words.** `due:friday`, `due:tomorrow` or, quoted,
   `due:"in two weeks"` are saved as `due:YYYY-MM-DD`, read the same
@@ -1452,10 +1467,11 @@ below the input then says `already completed; moves as it is`. On the
 done tab, `done` is the task's own context, and refused as such.
 
 `f` hands the terminal to your editor (see [Your editor](#your-editor))
-and reloads the file when the editor exits. If no editor is set, or
-the editor won't start or exits with an error, the TUI says so on a
-line above the keymap and carries on; after an editor error it still
-reloads, in case the file was saved.
+and reloads the file when the editor exits, in priority order, the
+cursor on the task it was on (or on its row, if you changed that
+task). If no editor is set, or the editor won't start or exits with
+an error, the TUI says so on a line above the keymap and carries on;
+after an editor error it still reloads, in case the file was saved.
 
 When a tab shows tasks with dates htt can't read (see
 [Dates htt can't read](#due-dates)), the same line says so for the

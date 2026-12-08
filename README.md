@@ -7,7 +7,7 @@ list manager and time tracker. Tasks live in plain-text files you can
 also edit by hand.
 
 - **Todo lists** in todo.txt format, split into contexts (`work`,
-  `home`, …), with priorities, natural-language due dates
+  `home`, …), kept in priority order, with natural-language due dates
   (`--due "next Friday"`), search, and sorted or filtered views.
 - **Subtasks**, nested as deep as you like, recorded with the `id:`
   and `p:` tags topydo writes, so the files stay todo.txt and topydo

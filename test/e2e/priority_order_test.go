@@ -183,3 +183,25 @@ func TestPriorityOrder_TheDoneFileAndTheArchiveKeepTheirOrder(t *testing.T) {
 		"(C) plain archived-from:todo deleted-on:2026-01-03\n"+
 			"(A) urgent archived-from:todo deleted-on:2026-01-03\n")
 }
+
+// The agent guide (htt help agents) and the help say the lists are
+// kept in priority order, and that adding a task with a priority, or
+// changing one, can renumber the tasks it passes.
+func TestPriorityOrder_TheGuideAndTheHelpSaySo(t *testing.T) {
+	guide := strings.Join(strings.Fields(repoText(t, "docs/agents.md")), " ")
+	for _, want := range []string{
+		"htt keeps each list in priority order, `(A)` first, tasks without a priority last",
+		"adding a task with a priority, or changing one, moves it to its place, renumbering the tasks it passes",
+	} {
+		if !strings.Contains(guide, want) {
+			t.Errorf("the agent guide should say %q", want)
+		}
+	}
+	e := newEnv(t)
+	for _, cmd := range []string{"add", "up", "down"} {
+		help := strings.Join(strings.Fields(e.mustRun("todo", cmd, "--help").stdout), " ")
+		if !strings.Contains(help, "kept in priority order") || !strings.Contains(help, "numbers") {
+			t.Errorf("%s's help should say the list is kept in priority order, and numbers shift:\n%s", cmd, help)
+		}
+	}
+}

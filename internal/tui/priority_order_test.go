@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bricef/htt/internal/editor"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -90,6 +91,38 @@ func TestPriorityOrder_AnEditFollowsTheTask(t *testing.T) {
 	if got, want := lines(t, m, "todo"), []string{"(A) a", "(A) c", "b"}; !slices.Equal(got, want) {
 		t.Errorf("todo: %q, want %q", got, want)
 	}
+}
+
+// Editing the file (f): the list reloaded, in priority order, the
+// cursor on the task it was on, by its line; on its row when the editor
+// changed that task.
+func TestPriorityOrder_EditingTheFileFollowsTheTask(t *testing.T) {
+	finish := func(t *testing.T, m model) model {
+		t.Helper()
+		next, cmd := m.Update(editorFinishedMsg{editor: editor.Editor{Var: "EDITOR", Value: "vi"}})
+		if isQuit(cmd) {
+			t.Fatal("the TUI quit after the editor")
+		}
+		return asModel(t, next)
+	}
+	m := fileTreeModel(t, "(A) a", "b", "c")
+	m = selectRow(t, m, 2)
+	if err := os.WriteFile(m.repo.ContextPath("todo"), []byte("c\n(A) a\n(B) new\n(C) newer\nb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = finish(t, m)
+	if got, want := shownLines(m), []string{"(A) a", "(B) new", "(C) newer", "c", "b"}; !slices.Equal(got, want) {
+		t.Errorf("the list shows %q, want %q", got, want)
+	}
+	on(t, "after the editor", m, "c", 3)
+
+	// The task selected changed in the editor: the cursor stays on its
+	// row.
+	if err := os.WriteFile(m.repo.ContextPath("todo"), []byte("(A) a\n(B) new\n(C) newer\nc edited\nb\n(A) top\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = finish(t, m)
+	on(t, "after editing the task selected", m, "(C) newer", 3)
 }
 
 // A reload by the watch of a file left out of order shows it in

@@ -6,6 +6,11 @@
 list manager and time tracker. Tasks live in plain-text files you can
 also edit by hand.
 
+https://github.com/user-attachments/assets/c389c282-1bff-4bbe-af93-c2b3115cfcfe
+
+A two-minute tour, recorded from htt itself
+([how it's made](docs/demo/README.md)).
+
 - **Todo lists** in todo.txt format, split into contexts (`work`,
   `home`, …), kept in priority order, with natural-language due dates
   (`--due "next Friday"`), search, and sorted or filtered views.

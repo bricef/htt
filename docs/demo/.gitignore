@@ -1,0 +1,11 @@
+# Made by record.sh and narrate build; rebuild them rather than commit them.
+/.work/
+/clips/
+/stills/
+/.narrate/
+/*.mp4
+/*.jpg
+/*.srt
+/*.vtt
+/*.transcript.txt
+/*-frames.png

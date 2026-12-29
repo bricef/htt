@@ -172,9 +172,7 @@ func TestPeriod_DatesAreCalendarDays(t *testing.T) {
 }
 
 func TestTimesheet_DateIsTheLogsDay(t *testing.T) {
-	// The day's Start is local midnight, which where the clocks go
-	// forward at midnight time.Date puts on the day before; Date is the
-	// log's own date whatever.
+	// Date stays at noon even on days whose first instant isn't midnight.
 	for _, c := range []struct{ zone, date string }{
 		{"Europe/London", "2026-11-19"},
 		{"America/Sao_Paulo", "2018-11-04"},
@@ -188,6 +186,21 @@ func TestTimesheet_DateIsTheLogsDay(t *testing.T) {
 		if !s.Date.Equal(noonOn(t, loc, c.date)) {
 			t.Errorf("%s %s: Date = %s, want noon that day", c.zone, c.date, s.Date.Format(time.RFC3339))
 		}
+	}
+}
+
+func TestTimesheet_RepeatedMidnight(t *testing.T) {
+	// Colombo went from 00:30 back to 00:00. The first half hour
+	// belongs to the 15th too, starting at midnight at UTC+06:00.
+	loc := mustZone(t, "Asia/Colombo")
+	date := noonOn(t, loc, "2006-04-15")
+	s, err := (&Timelog{Date: date}).Timesheet(nil, date.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2006, time.April, 14, 18, 0, 0, 0, time.UTC)
+	if !s.Start.Equal(want) || s.End.Sub(s.Start) != 24*time.Hour+30*time.Minute {
+		t.Errorf("day runs from %v to %v, want 24h30m from %v", s.Start, s.End, want)
 	}
 }
 

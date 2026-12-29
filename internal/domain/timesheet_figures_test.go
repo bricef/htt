@@ -199,6 +199,35 @@ func TestSoFar_TheDaysUpToToday(t *testing.T) {
 	}
 }
 
+func TestWeek_EveningsEitherSideOfASkippedMidnight(t *testing.T) {
+	for _, tc := range []struct{ zone, change string }{
+		{"America/Santiago", "2026-09-06"},
+		{"America/Havana", "2026-03-08"},
+		{"Africa/Cairo", "2026-04-24"},
+		{"Asia/Beirut", "2026-03-29"},
+		{"Atlantic/Azores", "2026-03-29"},
+	} {
+		t.Run(tc.zone, func(t *testing.T) {
+			loc := loadZone(t, tc.zone)
+			change := at(t, loc, tc.change+" 12:00")
+			before := change.AddDate(0, 0, -1)
+			repo := figuresRepo(t, loc, map[string][]string{
+				before.Format(time.DateOnly): {"22:00 work", "23:30 @end"},
+				tc.change:                    {"20:00 work", "23:30 @end"},
+			})
+			week, err := domain.Week(repo, nil, change, change.AddDate(0, 0, 7))
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := int(before.Weekday()) - 1 // weeks start on Monday
+			a, b := week.Days[i].Worked(), week.Days[i+1].Worked()
+			if a != 90*time.Minute || b != 210*time.Minute || week.Summary.Totals.Worked != 5*time.Hour {
+				t.Errorf("worked %v and %v, total %v; want 1h30m and 3h30m, total 5h", a, b, week.Summary.Totals.Worked)
+			}
+		})
+	}
+}
+
 func TestWeek_TheWeekSoFar(t *testing.T) {
 	kolkata := loadZone(t, "Asia/Kolkata")
 	c := figuresCategories(t)

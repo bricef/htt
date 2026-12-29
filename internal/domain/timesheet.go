@@ -62,7 +62,7 @@ func (iv Interval) Duration() time.Duration {
 // in which category.
 type Timesheet struct {
 	Date       time.Time  // the day's date: the log's, at noon in the local zone
-	Start, End time.Time  // the day: local midnight to the next local midnight
+	Start, End time.Time  // first instant of the local date to the first of the next
 	Intervals  []Interval // in time order, one per entry that isn't an @end
 	Status     DayStatus
 	EndedAt    time.Time // DayEnded: the time of the @end that ended the day
@@ -80,21 +80,18 @@ type Timesheet struct {
 // DayInProgress.
 //
 // now is the current time, and its location the local time zone: the
-// day runs from midnight to midnight there, on the log's date (its
-// Date's year, month and day). An interval never leaves its day: an
-// entry from before midnight (a hand edit, a change of zone) counts
-// from midnight, one after the day ends counts for nothing, and today
+// day covers the log's calendar date (its Date's year, month and day)
+// there, even when the clocks skip midnight. An interval never leaves
+// its day: an entry from before the day (a hand edit, a change of zone)
+// counts from its start, one after its end counts for nothing, and today
 // nothing counts after now. Entries are taken in time order, those
 // logged at the same time in file order, the earlier ones running for
 // no time. A missing or malformed ts: is an error.
 func (l *Timelog) Timesheet(c *Categoriser, now time.Time) (*Timesheet, error) {
 	loc := now.Location()
-	start := time.Date(l.Date.Year(), l.Date.Month(), l.Date.Day(), 0, 0, 0, 0, loc)
-	end := start.AddDate(0, 0, 1) // 23 or 25 hours away on a day the clocks change
-	// The date at noon: where the clocks go forward at midnight,
-	// time.Date puts that midnight, which doesn't exist, on the day
-	// before, so start's date isn't always the log's.
 	date := time.Date(l.Date.Year(), l.Date.Month(), l.Date.Day(), 12, 0, 0, 0, loc)
+	start := firstInstantOfDay(date)
+	end := firstInstantOfDay(date.AddDate(0, 0, 1))
 	sheet := &Timesheet{Date: date, Start: start, End: end}
 	if len(l.Entries) == 0 {
 		return sheet, nil
@@ -156,6 +153,28 @@ func (l *Timelog) Timesheet(c *Categoriser, now time.Time) (*Timesheet, error) {
 		sheet.Status = DayUnended
 	}
 	return sheet, nil
+}
+
+// firstInstantOfDay takes a date held at local noon. When midnight is
+// skipped or repeated, time.Date may choose either side of the change.
+func firstInstantOfDay(date time.Time) time.Time {
+	midnight := startOfDay(date)
+	if midnight.Day() == date.Day() && midnight.Add(-time.Nanosecond).Day() != date.Day() {
+		return midnight
+	}
+
+	// Find the change of date between the two noons, without assuming
+	// how far the clocks moved.
+	before, after := date.AddDate(0, 0, -1), date
+	for after.Sub(before) > time.Nanosecond {
+		mid := before.Add(after.Sub(before) / 2)
+		if mid.Day() == date.Day() {
+			after = mid
+		} else {
+			before = mid
+		}
+	}
+	return after
 }
 
 // Worked is the time in categories that count as work: uncategorised

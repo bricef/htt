@@ -11,6 +11,41 @@ import (
 	"time"
 )
 
+func TestTimesheet_ConsecutiveDaysMeetAtTheChangeOfDate(t *testing.T) {
+	for _, zone := range []string{
+		"America/Santiago", "America/Havana", "Africa/Cairo", "Asia/Beirut", "Atlantic/Azores",
+		"UTC", "Europe/London", "Asia/Kolkata", "Australia/Lord_Howe",
+	} {
+		t.Run(zone, func(t *testing.T) {
+			loc := mustZone(t, zone)
+			now := noonOn(t, loc, "2028-01-01")
+			var previousEnd time.Time
+			for date := noonOn(t, loc, "2025-01-01"); date.Before(now); date = date.AddDate(0, 0, 1) {
+				s, err := (&Timelog{Date: date}).Timesheet(nil, now)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !previousEnd.IsZero() && !previousEnd.Equal(s.Start) {
+					t.Fatalf("previous day ended at %v, next started at %v", previousEnd, s.Start)
+				}
+				want := date.Format(time.DateOnly)
+				if s.Start.Format(time.DateOnly) != want || s.End.Add(-time.Nanosecond).Format(time.DateOnly) != want {
+					t.Fatalf("%s: day runs from %v to %v", want, s.Start, s.End)
+				}
+				length := s.End.Sub(s.Start)
+				shift := time.Hour
+				if zone == "Australia/Lord_Howe" {
+					shift = 30 * time.Minute
+				}
+				if length != 24*time.Hour && length != 24*time.Hour-shift && length != 24*time.Hour+shift {
+					t.Fatalf("%s: unexpected day length %v", want, length)
+				}
+				previousEnd = s.End
+			}
+		})
+	}
+}
+
 // genDay is one generated day: a time log, the clock, and what the
 // test knows about them independently of Timesheet.
 type genDay struct {

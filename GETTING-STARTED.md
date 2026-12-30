@@ -1344,6 +1344,7 @@ files. The keys:
 | `↑`/`k`, `↓`/`j`     | move between tasks                              |
 | `PgUp` / `PgDn`      | previous / next page of a long list             |
 | `g` / `G` (`Home`/`End`) | first / last task                           |
+| `:`                  | command mode — type a task number and press `Enter` to go to it, `Esc` to cancel |
 | `←`/`h`, `→`/`l`     | switch context tab                              |
 | `c`                  | new context: type its name, `Enter` to make it, `Esc` to cancel |
 | `/`                  | search (see below); `Enter` applies it, `Esc` clears it |
@@ -1361,8 +1362,15 @@ files. The keys:
 | `?`                  | show or hide the full keymap                    |
 | `q`, `Esc`, `Ctrl-C` | quit (`Esc` clears a search first, if there is one) |
 
-The keymap also shows `:`, reserved for a command mode that doesn't
-do anything yet.
+**Command mode.** Type `:102` and press `Enter` to select task 102 in
+the current tab. Use the number `htt todo show` gives it, even in a
+search. Spaces around the number don't matter. Folded parents open
+to show the task. If the search hides it, htt clears the search and
+says so on the status line.
+
+If there's no such task or htt doesn't recognise the command, the
+status line says why and the command stays open for you to correct.
+`Esc` or `Enter` on an empty line cancels it.
 
 **Searching.** `/` opens a search box above the list, which narrows as
 you type. Each word is either one of the filters `htt todo show

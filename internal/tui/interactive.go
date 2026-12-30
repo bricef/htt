@@ -338,6 +338,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return CreateContext.Act(m)
 				case inputMove:
 					return MoveToContext.Act(m)
+				case inputCommand:
+					return RunCommand.Act(m)
 				}
 				return AddTask.Act(m)
 			case tea.KeyEsc:
@@ -358,6 +360,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case listOwns(msg, m.list.KeyMap), msg.Type == tea.KeyEsc && m.list.IsFiltered():
 			// Moving, paging, opening a search, and Esc clearing one.
 			return m.updateList(msg)
+		case msg.Type == tea.KeyRunes && !msg.Alt && !msg.Paste && len(msg.Runes) > 1 && msg.Runes[0] == ':':
+			// Bubble Tea can deliver the colon and the start of the
+			// command in a single key message.
+			m.openInput(inputCommand, string(msg.Runes[1:]), -1)
+			return m, tea.ClearScreen
 		}
 		return m.keys.GetAction(msg).Act(m)
 	}
@@ -495,6 +502,8 @@ func (m model) footerView() string {
 		keys = contextInputKeys{}
 	case m.input == inputMove:
 		keys = moveInputKeys{}
+	case m.input == inputCommand:
+		keys = commandInputKeys{}
 	case m.input != inputClosed:
 		keys = inputKeys{}
 	}

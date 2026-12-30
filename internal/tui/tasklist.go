@@ -297,14 +297,15 @@ func (m *model) unfoldTo(index int) {
 }
 
 // selectTask puts the cursor on the task with the given index in the
-// context, if the list currently shows it.
-func (m *model) selectTask(index int) {
+// context, reporting whether the list currently shows it.
+func (m *model) selectTask(index int) bool {
 	for pos, item := range m.list.VisibleItems() {
 		if it, ok := item.(taskItem); ok && it.index == index {
 			m.list.Select(pos)
-			return
+			return true
 		}
 	}
+	return false
 }
 
 // clampSelection keeps the cursor on a row that exists after the list

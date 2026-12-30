@@ -26,6 +26,7 @@ const (
 	inputSubtask           // a new subtask of the task at model.editIndex
 	inputContext           // a new context's name (newcontext.go)
 	inputMove              // the context to move the task at model.editIndex to (move.go)
+	inputCommand           // a command (command.go)
 )
 
 // draft is the task input read as the line it would save.
@@ -219,9 +220,7 @@ func (inputKeys) ShortHelp() []key.Binding {
 
 func (k inputKeys) FullHelp() [][]key.Binding { return [][]key.Binding{k.ShortHelp()} }
 
-// openInput opens the task input: empty for a new task, a new
-// context's name or the context to move a task to, or holding the task
-// being edited.
+// openInput opens the input, holding the task being edited or empty.
 func (m *model) openInput(mode inputMode, value string, editIndex int) {
 	m.input = mode
 	m.editIndex, m.editGone = editIndex, false
@@ -238,6 +237,9 @@ func (m *model) openInput(mode inputMode, value string, editIndex int) {
 	case inputContext:
 		m.textInput.Placeholder = "the new list's name"
 		m.tags = nil // a name has no tags to complete
+	case inputCommand:
+		m.textInput.Placeholder = "task number"
+		m.tags = nil
 	case inputMove:
 		m.textInput.Placeholder = "a context's name, or a new one's"
 		m.tags = nil
@@ -269,6 +271,8 @@ func (m *model) setPrompt() {
 		m.textInput.Prompt = "New context > "
 	case inputMove:
 		m.textInput.Prompt = "Move to > "
+	case inputCommand:
+		m.textInput.Prompt = ":"
 	}
 }
 
@@ -341,6 +345,8 @@ func (m model) inputView() string {
 		lines[0] = ansi.Truncate(lines[0], m.width, "")
 	}
 	switch m.input {
+	case inputCommand:
+		return lines[0]
 	case inputContext:
 		if preview := m.contextPreview(); preview != "" {
 			lines = append(lines, preview)

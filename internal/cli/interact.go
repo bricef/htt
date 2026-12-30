@@ -26,6 +26,9 @@ var Interactive = &cobra.Command{
 	Long: fmt.Sprintf(`Enter interactive mode: a full-screen view over the same data files
 as the CLI.
 
+Press ? for the keys. In command mode (:) type a task number and
+press Enter to select it in the current tab, or Esc to cancel.
+
 Colours come from the tui section of the config file: pick a built-in
 theme, then override any of its colours.
 

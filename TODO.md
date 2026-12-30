@@ -12,7 +12,6 @@ Scoped work lives in [GitHub Issues](https://github.com/bricef/htt/issues).
 
 Each confirmed against `main` on 2026-11-23.
 
-- **`:` in the TUI keymap does nothing yet** (command mode).
 - **Where the clocks go forward at midnight, a timesheet ends that
   night an hour early** ([#15](https://github.com/bricef/htt/issues/15),
   with a reproduction and the zones affected; confirmed 2026-11-18, in `America/Santiago`
@@ -41,7 +40,7 @@ Each confirmed against `main` on 2026-11-23.
   - [ ] Time per task
 - Interactive mode
   - [ ] Fix help menu column balance
-  - [ ] Command mode (`:`)
+  - [x] Command mode (`:`) — go to a task by number
   - [ ] Sort, as `htt todo show --sort` does
   - [ ] Say why the TUI closed, after it exits
   - [ ] Themes: paint the whole screen background, a `--theme` flag or

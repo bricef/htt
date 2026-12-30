@@ -408,11 +408,11 @@ var ReplaceTask = mkAction("replace task", func(m model) (tea.Model, tea.Cmd, er
 })
 
 var CommandMode = mkAction("command mode", func(m model) (tea.Model, tea.Cmd, error) {
+	m.openInput(inputCommand, "", -1)
 	return m, tea.ClearScreen, nil
 })
 
-// CancelNewTask closes the input, for a task (new or edited) or a new
-// context's name, saving nothing.
+// CancelNewTask closes the input, saving nothing.
 var CancelNewTask = mkAction("cancel task input", func(m model) (tea.Model, tea.Cmd, error) {
 	m.closeInput()
 	return m, tea.ClearScreen, nil
